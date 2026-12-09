@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlowSplat: Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows</title>
+  <meta name="description" content="FlowSplat is a feed-forward 3D Gaussian Splatting reconstruction model that learns where to place primitives by modeling a scene-conditioned distribution over 3D space with normalizing flows.">
+  <meta property="og:title" content="FlowSplat: Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="assets/teaser.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet">
+  <style>    :root { --text: #1a1a1a; --muted: #5c5c5c; --link: #2563eb; --rule: #e5e5e5; --bg: #ffffff; --dark: #1a1a1a; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 20px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
+    a { color: var(--link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 0 28px; }
+    .wrap.wide { max-width: 1240px; }
+    .wrap.xwide { max-width: 1560px; }
+    section { padding: 52px 0; }
+    h2 { font-family: "Newsreader", Georgia, serif; font-size: 2.6rem; line-height: 1.15; font-weight: 400; letter-spacing: -0.015em; margin: 0 0 30px; text-align: center; }
+    p { margin: 0 0 18px; }
+    header.hero { padding: 96px 0 28px; text-align: center; }
+    h1 { margin: 0 0 40px; font-weight: 400; }
+    h1 .name { display: block; font-family: "Newsreader", Georgia, serif; font-size: clamp(4rem, 8vw, 6.4rem); line-height: 1; letter-spacing: -0.025em; }
+    h1 .sub { display: block; font-size: clamp(1.15rem, 2.15vw, 1.7rem); line-height: 1.32; font-weight: 400; letter-spacing: -0.012em; margin: 26px auto 0; color: #3a3a3a; white-space: nowrap; }
+    .authors { font-size: 1.3rem; line-height: 1.9; margin: 0 0 8px; }
+    .authors span { display: inline-block; margin: 0 14px; white-space: nowrap; }
+    .authors sup, .affil sup { font-size: 0.62em; margin-left: 1px; }
+    .affil { color: var(--muted); font-size: 1.1rem; margin: 0 0 36px; }
+    .affil span { margin: 0 14px; white-space: nowrap; }
+    .buttons { margin: 0; }
+    .buttons a { display: inline-flex; align-items: center; gap: 9px; margin: 5px 6px; padding: 12px 28px; border-radius: 999px; background: var(--dark); color: #fff; font-size: 1.05rem; font-weight: 500; transition: transform 0.15s, background 0.15s; }
+    .buttons a:hover { background: #3a3a3a; text-decoration: none; transform: translateY(-1px); }
+    figure { margin: 0; }
+    figure img { width: 100%; height: auto; display: block; }
+    .caption { color: var(--muted); font-size: 1rem; line-height: 1.6; text-align: justify; margin: 26px 0 0; }
+    section.teaser { padding: 44px 0 52px; }
+    .prose { max-width: 860px; margin: 0 auto; }
+    section.band { background: #f5f5f6; padding: 68px 0 60px; margin: 20px 0; }
+    .lead { max-width: 860px; margin: 0 auto 36px; }
+    .dark { background: var(--dark); color: #fff; margin: 40px 0 20px; padding: 44px 0 52px; }
+    .dark section { padding: 56px 0; }
+    .dark .label { display: block; text-align: center; color: #9db8f5; font-size: 0.82rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 10px; }
+    .dark .lead { color: rgba(255, 255, 255, 0.86); }
+    .dark .caption { color: rgba(255, 255, 255, 0.62); }
+    .dark .caption strong { color: rgba(255, 255, 255, 0.96); }
+    #results .caption { text-align: center; max-width: 880px; margin: 0 auto 40px; font-size: 1.05rem; color: rgba(255, 255, 255, 0.72); }
+    .stage { position: relative; aspect-ratio: 1440 / 768; border-radius: 10px; overflow: hidden; background: #262626; }
+    .stage video, .stage img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; }
+    .stage video { opacity: 0; }
+    .stage video.on { opacity: 1; }
+    .thumbs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 30px; }
+    .thumbs button { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 7px; overflow: hidden; opacity: 0.45; outline: 2px solid transparent; outline-offset: 3px; transition: opacity 0.15s; }
+    .thumbs button:hover { opacity: 0.8; }
+    .thumbs button.on { opacity: 1; outline-color: #fff; }
+    .thumbs img { width: 100%; height: auto; display: block; aspect-ratio: 1440 / 768; object-fit: cover; }
+    .slider { max-width: 600px; margin: 30px auto 0; --r: 11px; }
+    .slider .readout { text-align: center; margin: 0 0 14px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.86); }
+    .slider .readout b { color: #fff; font-weight: 650; }
+    .rng { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer; --p: 100%; }
+    .rng:focus { outline: none; }
+    .rng::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #fff var(--p), rgba(255, 255, 255, 0.24) var(--p)); }
+    .rng::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+    .rng::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.24); }
+    .rng::-moz-range-progress { height: 4px; border-radius: 2px; background: #fff; }
+    .rng::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+    .rng:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(157, 184, 245, 0.55); }
+    .stops { position: relative; height: 34px; margin-top: 6px; }
+    .stops button { position: absolute; top: 0; transform: translateX(-50%); padding: 8px 6px 0; border: 0; background: none; color: rgba(255, 255, 255, 0.5); font: inherit; font-size: 0.82rem; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
+    .stops button::before { content: ""; position: absolute; left: 50%; top: 0; width: 1px; height: 5px; background: rgba(255, 255, 255, 0.35); }
+    .stops button:hover, .stops button.on { color: #fff; }
+    .refine { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; max-width: 1060px; margin: 0 auto; }
+    .refine figcaption { text-align: center; font-size: 1.05rem; font-weight: 550; margin-bottom: 10px; color: rgba(255, 255, 255, 0.9); }
+    .refine .pane { position: relative; aspect-ratio: 842 / 886; border-radius: 8px; overflow: hidden; background: #262626; }
+    .refine .pane img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+    .refine .box { position: absolute; border: 2px solid #ff4d3d; border-radius: 2px; pointer-events: none; left: 30.12%; top: 57.49%; width: 40%; height: 39.98%; }
+    .refine figure:nth-child(n+2) .pane { outline: 2px solid #ff4d3d; outline-offset: -2px; }
+    @media (max-width: 760px) {
+      .thumbs { grid-template-columns: repeat(4, 1fr); }
+      .refine { grid-template-columns: 1fr 1fr; }
+      .refine figure:first-child { grid-column: 1 / -1; max-width: 70%; margin: 0 auto; width: 100%; }
+      .dark section { padding: 40px 0; }
+    }
+    #compare-frame { display: block; width: 100%; height: 640px; border: 0; background: var(--dark); }
+    .scroll { overflow-x: auto; }
+    table.data { width: 100%; border-collapse: collapse; font-size: clamp(10.5px, 1.4vw, 15.3px); font-variant-numeric: tabular-nums; }
+    table.data thead { border-bottom: 1px solid rgba(255, 255, 255, 0.2); }
+    table.data th { padding: 0.78em 0.67em; font-weight: 500; color: rgba(255, 255, 255, 0.7); font-size: 0.87em; text-transform: uppercase; letter-spacing: 0.05em; text-align: center; white-space: nowrap; }
+    table.data th.views { font-size: 0.82em; color: rgba(255, 255, 255, 0.5); letter-spacing: 0.08em; padding-bottom: 0.25em; }
+    table.data th.method { text-align: left; vertical-align: bottom; }
+    table.data td { padding: 0.78em 0.67em; border-bottom: 1px solid rgba(255, 255, 255, 0.08); text-align: center; white-space: nowrap; }
+    table.data td.name { text-align: left; font-weight: 500; }
+    table.data td.count { color: rgba(255, 255, 255, 0.55); }
+    table.data td.name, table.data th.method { position: sticky; left: 0; background: var(--dark); }
+    table.data td.name.ours { color: #4ade80; vertical-align: middle; }
+    table.data .g, table.data td.count { border-left: 1px solid rgba(255, 255, 255, 0.18); }
+    table.data tr.ours-first td { border-top: 1px solid rgba(255, 255, 255, 0.2); }
+    table.data td.r1 { font-weight: 700; background: rgba(157, 184, 245, 0.30); }
+    table.data td.r2 { text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.6); text-underline-offset: 3px; background: rgba(157, 184, 245, 0.17); }
+    table.data td.r3 { background: rgba(157, 184, 245, 0.08); }
+    .legend { text-align: center; color: rgba(255, 255, 255, 0.55); font-size: 0.9rem; margin: 26px 0 0; }
+    .legend span { display: inline-block; padding: 2px 12px; border-radius: 3px; margin: 0 4px; color: #fff; }
+    pre { background: #f5f5f5; border-radius: 10px; padding: 24px 26px; margin: 0; overflow-x: auto; font-size: 0.8rem; line-height: 1.65; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    footer a { color: inherit; text-decoration: underline; }
+    footer { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 34px 0 48px; border-top: 1px solid var(--rule); }
+    @media (max-width: 760px) {
+      body { font-size: 17px; }
+      section { padding: 38px 0; }
+      header.hero { padding-top: 64px; }
+      .caption { text-align: left; }
+      pre { font-size: 0.72rem; padding: 18px; }
+      h1 .name { font-size: 3.5rem; }
+      h1 .sub { font-size: 1.22rem; margin-top: 18px; white-space: normal; text-wrap: balance; }
+      h2 { font-size: 1.95rem; }
+      .authors { font-size: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="hero">
+    <div class="wrap">
+      <h1><span class="name">FlowSplat</span><span class="sub">Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows</span></h1>
+      <p class="authors">
+        <span><a href="https://guy-levy.github.io/">Guy Levy</a><sup>1</sup></span>
+        <span><a href="https://danacohen95.github.io/">Dana Cohen-Bar</a><sup>1</sup></span>
+        <span><a href="https://dorverbin.github.io/">Dor Verbin</a><sup>2</sup></span>
+        <span><a href="https://orpatashnik.github.io/">Or Patashnik</a><sup>1</sup></span>
+        <span><a href="https://danielcohenor.com/">Daniel Cohen-Or</a><sup>1</sup></span>
+      </p>
+      <p class="affil"><span><sup>1</sup>Tel Aviv University</span><span><sup>2</sup>Google DeepMind</span></p>
+      <p class="buttons">
+        <a href="https://arxiv.org/pdf/2611.41893"><svg width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>Paper</a>
+        <a href="https://arxiv.org/abs/2611.41893"><svg width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2"></path></svg>arXiv</a>
+      </p>
+    </div>
+  </header>
+
+  <section class="teaser">
+    <div class="wrap wide">
+      <figure><a href="assets/teaser.png"><img src="assets/teaser.png" alt="FlowSplat overview: a continuous global distribution predicted from the input views, samples drawn from it at two budgets (4K and 1M), and the resulting reconstructions with their density visualizations" width="2600" height="963"></a></figure>
+      <p class="caption"><strong>FlowSplat</strong> reconstructs 3DGS scenes from sparse views by modeling primitive positions as samples from a continuous, scene-conditioned spatial distribution <strong>(1)</strong>. This representation supports sampling an arbitrary number of primitives <strong>(2)</strong>. A point Transformer then predicts the remaining Gaussian attributes from local image features and neighboring primitives, producing reconstructions at different levels of detail, shown here with 4K and 1M Gaussians, alongside color-coded visualizations of their spatial density <strong>(3)</strong>.</p>
+    </div>
+  </section>
+
+
+  <section class="band">
+    <div class="wrap prose">
+      <h2>Abstract</h2>
+      <p>Gaussian Splatting has become a widely adopted 3D scene representation, combining high visual fidelity with fast rendering. Although the local appearance of primitives is relatively straightforward to optimize, allocating a finite set of primitives across an entire scene is a challenging global optimization problem. Per-scene optimization techniques typically address this through heuristics for initialization, densification, and pruning. In feed-forward reconstruction, where these heuristics are difficult to apply, primitive allocation often relies on pixel-aligned prediction or decoders with learned queries that have fixed budgets.</p>
+      <p>We introduce <strong>FlowSplat</strong>, a feed-forward scene reconstruction model that learns to predict a global primitive allocation by modeling a scene-conditioned continuous distribution over 3D space. We represent this distribution using normalizing flows, trained end-to-end from rendering losses without direct 3D supervision. By sampling primitive positions from a continuous distribution, FlowSplat decouples the primitive count from the model architecture, allowing a single model to operate across a wide range of inference-time sampling budgets. FlowSplat achieves state-of-the-art reconstruction quality with fewer primitives than prior methods, and further improves with larger primitive counts at inference time, without additional training.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap wide">
+      <h2>Method</h2>
+      <figure><a href="assets/method_overview.png"><img src="assets/method_overview.png" alt="Overview of FlowSplat" width="2200" height="718"></a></figure>
+      <p class="caption">Given sparse posed input images, frozen VGGT and FLUX.2 VAE models extract geometry and appearance features, respectively. A normalizing flow, conditioned on the geometry features, transforms samples from a base distribution into Gaussian positions. A point Transformer then predicts the remaining Gaussian attributes using the sampled positions, their spatial configuration, geometry and appearance features, and raw image patches, producing a complete 3D Gaussian representation.</p>
+    </div>
+  </section>
+
+  <div class="dark">
+    <section id="gallery">
+      <div class="wrap wide">
+        <span class="label">Results</span>
+        <h2>Reconstructions at Any Budget</h2>
+        <p class="lead">Because primitive positions are sampled from a continuous distribution, FlowSplat can reconstruct a scene with any number of Gaussians. Each scene below is reconstructed from 6 or 12 input views at 512&times;960; the slider changes only the number of Gaussians sampled at inference time.</p>
+        <div class="stage" id="stage"><img id="stage-poster" src="assets/scenes/s1_262144.jpg" alt="A FlowSplat reconstruction of a DL3DV scene"></div>
+        <div class="slider" id="gal-ctl">
+          <p class="readout"><b id="gal-n">262,144</b> Gaussians</p>
+          <input type="range" class="rng" id="gal-slider" min="0" max="4" step="1" value="3" aria-label="Number of Gaussians">
+          <div class="stops"><button type="button">16K</button><button type="button">32K</button><button type="button">131K</button><button type="button">262K</button><button type="button">1M</button></div>
+        </div>
+        <div class="thumbs" id="thumbs"></div>
+        <p class="caption">Scenes from the DL3DV benchmark, each reconstructed in a single forward pass from 12 input views (6 for the furniture store) and rendered along the camera trajectory of the capture.</p>
+      </div>
+    </section>
+
+    <section id="refinement">
+      <div class="wrap wide">
+        <h2>Progressive Local Refinement</h2>
+        <p class="lead">A unique advantage of our normalizing flow formulation is its invertibility, which enables local refinement of existing reconstructions. Given a selected region, we map its primitives to the base distribution, sample additional positions around their latent coordinates, and transform them back to the scene. The attribute network then predicts the remaining Gaussian parameters, allowing us to increase primitive density in selected regions without reconstructing the entire scene.</p>
+        <div class="refine">
+          <figure><figcaption>Selection</figcaption><div class="pane"><img src="assets/refine/sel.jpg" alt="The reconstruction with the selected region marked in red"><span class="box"></span></div></figure>
+          <figure><figcaption>Original</figcaption><div class="pane"><img src="assets/refine/c1.jpg" alt="Close-up of the selected region in the original reconstruction"></div></figure>
+          <figure><figcaption>Refined</figcaption><div class="pane"><img id="refine-img" src="assets/refine/c64.jpg" alt="Close-up of the selected region after refinement"></div></figure>
+        </div>
+        <div class="slider" id="ref-ctl">
+          <p class="readout"><b id="refine-x">64&times;</b> local density &middot; <span id="refine-n">53,683</span> Gaussians in the scene</p>
+          <input type="range" class="rng" id="refine-slider" min="0" max="5" step="1" value="5" aria-label="Refinement level">
+          <div class="stops"><button type="button">2&times;</button><button type="button">4&times;</button><button type="button">8&times;</button><button type="button">16&times;</button><button type="button">32&times;</button><button type="button">64&times;</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="results">
+      <div class="wrap wide">
+        <span class="label">Evaluation</span>
+        <h2>Quantitative Results</h2>
+        <p class="caption"><strong>Novel-view synthesis on the DL3DV-Evaluation interpolation cases of QuerySplat</strong>, averaged over the small, medium, and large splits at 256&times;448 resolution. FlowSplat is evaluated at three inference-time sampling budgets. #G denotes the number of Gaussians.</p>
+        <div class="scroll">
+          <table class="data">
+            <thead>
+              <tr><th rowspan="2" class="method">Method</th><th colspan="4" class="g views">2 input views</th><th colspan="4" class="g views">4 input views</th><th colspan="4" class="g views">12 input views</th></tr>
+              <tr><th class="g">#G</th><th>PSNR &uarr;</th><th>SSIM &uarr;</th><th>LPIPS &darr;</th><th class="g">#G</th><th>PSNR &uarr;</th><th>SSIM &uarr;</th><th>LPIPS &darr;</th><th class="g">#G</th><th>PSNR &uarr;</th><th>SSIM &uarr;</th><th>LPIPS &darr;</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="name">DepthSplat</td><td class="count">229K</td><td>19.98</td><td>0.665</td><td class="r3">0.272</td><td class="count">459K</td><td>22.52</td><td>0.763</td><td class="r3">0.194</td><td class="count">1.38M</td><td>21.57</td><td>0.757</td><td class="r3">0.208</td></tr>
+              <tr><td class="name">IDESplat</td><td class="count">229K</td><td>20.25</td><td>0.671</td><td>0.276</td><td class="count">459K</td><td>23.02</td><td>0.773</td><td>0.195</td><td class="count">1.38M</td><td>21.19</td><td>0.744</td><td>0.234</td></tr>
+              <tr><td class="name">ReSplat (init)</td><td class="count">14K</td><td>19.53</td><td>0.640</td><td>0.343</td><td class="count">29K</td><td>23.02</td><td>0.766</td><td>0.228</td><td class="count">86K</td><td class="r3">24.21</td><td class="r2">0.809</td><td class="r2">0.191</td></tr>
+              <tr><td class="name">TokenGS</td><td class="count">262K</td><td>19.78</td><td>0.643</td><td>0.405</td><td class="count">262K</td><td>22.39</td><td>0.724</td><td>0.334</td><td class="count">262K</td><td>21.05</td><td>0.661</td><td>0.399</td></tr>
+              <tr><td class="name">LocusGS</td><td class="count">262K</td><td>20.36</td><td>0.671</td><td>0.368</td><td class="count">262K</td><td class="r3">23.65</td><td class="r3">0.774</td><td>0.278</td><td class="count">262K</td><td>22.48</td><td>0.726</td><td>0.333</td></tr>
+              <tr class="ours-first"><td class="name ours" rowspan="3">FlowSplat (Ours)</td><td class="count">14K</td><td class="r3">21.01</td><td class="r3">0.678</td><td>0.326</td><td class="count">14K</td><td>23.26</td><td>0.746</td><td>0.274</td><td class="count">14K</td><td>22.50</td><td>0.711</td><td>0.315</td></tr>
+              <tr><td class="count">66K</td><td class="r2">22.09</td><td class="r2">0.727</td><td class="r2">0.256</td><td class="count">66K</td><td class="r2">25.38</td><td class="r2">0.814</td><td class="r2">0.187</td><td class="count">66K</td><td class="r2">24.95</td><td class="r3">0.801</td><td>0.212</td></tr>
+              <tr><td class="count">262K</td><td class="r1">22.41</td><td class="r1">0.743</td><td class="r1">0.236</td><td class="count">262K</td><td class="r1">26.31</td><td class="r1">0.840</td><td class="r1">0.157</td><td class="count">262K</td><td class="r1">26.36</td><td class="r1">0.846</td><td class="r1">0.162</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="legend"><span style="background: rgba(157,184,245,0.30); font-weight: 700;">Best</span><span style="background: rgba(157,184,245,0.17); text-decoration: underline; text-underline-offset: 3px;">second-best</span><span style="background: rgba(157,184,245,0.08);">third-best</span></p>
+      </div>
+    </section>
+
+    <section id="comparison">
+      <div class="wrap xwide">
+        <h2>Qualitative Comparison</h2>
+        <p class="lead">Three DL3DV-Evaluation cases from the QuerySplat evaluation set, each reconstructed from 4 input views at 256&times;448. Our reconstruction with 29K or 262K Gaussians appears next to that of LocusGS or ReSplat; both views share one camera.</p>
+        <iframe id="compare-frame" src="compare/index.html" title="Interactive side-by-side comparison of 3D reconstructions" loading="lazy" scrolling="no"></iframe>
+      </div>
+    </section>
+  </div>
+
+
+  <section>
+    <div class="wrap prose">
+      <h2>BibTeX</h2>
+<pre>@article{levy2026flowsplat,
+  title   = {FlowSplat: Global Gaussian Allocation for Sparse-View
+             Reconstruction Using Normalizing Flows},
+  author  = {Levy, Guy and Cohen-Bar, Dana and Verbin, Dor and
+             Patashnik, Or and Cohen-Or, Daniel},
+  journal = {arXiv preprint arXiv:2611.41893},
+  year    = {2026}
+}</pre>
+    </div>
+  </section>
+
+  <footer><div class="wrap">We gratefully acknowledge <a href="https://johnson111788.github.io/open-safari/">Captain Safari</a> for the website template.</div></footer>
+
+  <script>
+    function stepped(root, onChange) {
+      var input = root.querySelector('.rng'), stops = root.querySelectorAll('.stops button'), n = stops.length;
+      stops.forEach(function(b, i) {
+        b.style.left = 'calc(var(--r) + (100% - 2 * var(--r)) * ' + (i / (n - 1)) + ')';
+        b.addEventListener('click', function() { input.value = i; sync(); });
+      });
+      function sync() {
+        var i = +input.value;
+        input.style.setProperty('--p', 'calc(var(--r) + (100% - 2 * var(--r)) * ' + (i / (n - 1)) + ')');
+        stops.forEach(function(b, k) { b.classList.toggle('on', k === i); });
+        onChange(i);
+      }
+      input.addEventListener('input', sync);
+      sync();
+      return input;
+    }
+
+    (function() {
+      var counts = [16384, 32768, 131072, 262144, 1048576], scenes = ['s1', 's7', 's2', 's3', 's4', 's5', 's6'];
+      var stage = document.getElementById('stage'), poster = document.getElementById('stage-poster');
+      var nOut = document.getElementById('gal-n'), thumbs = document.getElementById('thumbs');
+      var file = function(sc, n, ext) { return 'assets/scenes/' + sc + '_' + n + '.' + ext; };
+      var scene = scenes[0], vids = {}, cur = null, level = 3, SPEED = 1.5;
+      function video(n) {
+        if (vids[n]) return vids[n];
+        var v = document.createElement('video');
+        v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+        v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+        v.defaultPlaybackRate = SPEED; v.playbackRate = SPEED;
+        v.src = file(scene, n, 'mp4');
+        stage.appendChild(v);
+        return (vids[n] = v);
+      }
+      function show() {
+        var n = counts[level], v = video(n), old = cur;
+        nOut.textContent = n.toLocaleString('en-US');
+        if (v === old) return;
+        cur = v;
+        var swap = function() {
+          if (cur !== v) return;
+          Object.keys(vids).forEach(function(k) { vids[k].classList.toggle('on', vids[k] === v); if (vids[k] !== v) vids[k].pause(); });
+        };
+        var go = function() {
+          if (old && isFinite(old.currentTime) && v.duration) v.currentTime = old.currentTime % v.duration;
+          v.play().catch(function() {});
+          if (v.readyState >= 2 && !v.seeking) swap(); else v.addEventListener(v.seeking ? 'seeked' : 'loadeddata', swap, { once: true });
+        };
+        if (v.readyState >= 1) go(); else v.addEventListener('loadedmetadata', go, { once: true });
+      }
+      function pick(sc) {
+        scene = sc;
+        Object.keys(vids).forEach(function(k) { vids[k].pause(); vids[k].remove(); });
+        vids = {}; cur = null;
+        poster.src = file(sc, counts[level], 'jpg');
+        thumbs.querySelectorAll('button').forEach(function(b) { b.classList.toggle('on', b.dataset.scene === sc); });
+        show();
+      }
+      scenes.forEach(function(sc, i) {
+        var b = document.createElement('button');
+        b.type = 'button'; b.dataset.scene = sc; b.setAttribute('aria-label', 'Scene ' + (i + 1));
+        b.innerHTML = '<img src="' + file(sc, 1048576, 'jpg') + '" alt="" loading="lazy">';
+        b.addEventListener('click', function() { pick(sc); });
+        thumbs.appendChild(b);
+      });
+      stepped(document.getElementById('gal-ctl'), function(i) { level = i; show(); });
+      pick(scene);
+    })();
+
+    (function() {
+      var frame = document.getElementById('compare-frame');
+      window.addEventListener('message', function(e) {
+        if (e.source === frame.contentWindow && e.data && e.data.viewerHeight) frame.style.height = e.data.viewerHeight + 'px';
+      });
+    })();
+
+    (function() {
+      var levels = [['2', '16,977'], ['4', '18,156'], ['8', '20,523'], ['16', '25,270'], ['32', '34,760'], ['64', '53,683']];
+      var img = document.getElementById('refine-img'), xOut = document.getElementById('refine-x'), nOut = document.getElementById('refine-n');
+      levels.forEach(function(l) { new Image().src = 'assets/refine/c' + l[0] + '.jpg'; });
+      stepped(document.getElementById('ref-ctl'), function(i) {
+        img.src = 'assets/refine/c' + levels[i][0] + '.jpg';
+        xOut.textContent = levels[i][0] + '\u00d7';
+        nOut.textContent = levels[i][1];
+      });
+    })();
+</script>
+</body>
+</html>

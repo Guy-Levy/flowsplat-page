@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FlowSplat: side-by-side comparison</title>
+  <style>    :root { --bg: #f7f7f5; --fg: #1d1d1f; --muted: #6b6b70; --line: #dcdcd8; --accent: #2f5d8a; --card: #ffffff;
+            --match: #2e7d32; --match-bg: rgba(46, 125, 50, 0.11); }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) { --bg: #141416; --fg: #ececee; --muted: #a0a0a8; --line: #2c2c31; --accent: #7fa8d6; --card: #1c1c20;
+                                        --match: #74c47a; --match-bg: rgba(116, 196, 122, 0.15); }
+    }
+    :root[data-theme="dark"] { --bg: #141416; --fg: #ececee; --muted: #a0a0a8; --line: #2c2c31; --accent: #7fa8d6; --card: #1c1c20;
+                               --match: #74c47a; --match-bg: rgba(116, 196, 122, 0.15); }
+    * { box-sizing: border-box; }
+    html { font-size: 15px; }
+    :root { --thumb-h: 6.6rem; }
+    body { margin: 0; background: var(--bg); color: var(--fg); font: 1rem/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    main { width: 88vw; max-width: 100%; margin: 0 auto; padding: 10px 16px 24px; }
+    .label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 6px; }
+    .inputs { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.45rem; margin: 0 0 0.55rem; }
+    .inputs figure { margin: 0; }
+    .inputs img { height: var(--thumb-h); width: auto; aspect-ratio: 448 / 256; object-fit: cover; border-radius: 6px; display: block; }
+    #inputs-label { text-align: center; }
+    .inputs figcaption { font-size: 0.7rem; color: var(--muted); text-align: center; margin-top: 2px; }
+    .stagerow { display: flex; gap: 0.6rem; align-items: stretch; justify-content: center; }
+    .stagerow > .panel { flex: 0 0 8.2rem; }
+    .pane { flex: 1 1 0; min-width: 0; max-width: var(--pane-max, none); }
+    .panel { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.55rem; display: flex; flex-direction: column; gap: 0.4rem;
+             min-height: 0; overflow: hidden; }
+    .stage { position: relative; aspect-ratio: 448 / 256; box-shadow: 0 0 0 1px var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+    .stage.lead { box-shadow: 0 0 0 2px var(--accent); }
+    .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .tag { position: absolute; top: 10px; font-size: 0.8rem; background: rgba(0, 0, 0, 0.62); color: #fff; padding: 3px 10px; border-radius: 6px; pointer-events: none; }
+    .tag { left: 10px; }
+    #status { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); font-size: 0.8rem; background: rgba(0, 0, 0, 0.62);
+              color: #fff; padding: 3px 10px; border-radius: 6px; pointer-events: none; white-space: nowrap; }
+    #status:empty { display: none; }
+    .counts { position: relative; flex: 1; min-height: 0; --pad: 1.15rem; touch-action: none; }
+    .vtrack { position: absolute; left: 0.8rem; top: var(--pad); bottom: var(--pad); width: 10px; margin-left: -5px; border-radius: 5px;
+              background: var(--line); cursor: grab; outline: none; touch-action: none; }
+    .vtrack::before { content: ""; position: absolute; left: -14px; right: -14px; top: -12px; bottom: -12px; }
+    .vtrack.dragging { cursor: grabbing; }
+    .vtrack:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+    .vfill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 5px; background: var(--accent); }
+    .vthumb { position: absolute; left: 50%; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); border: 3px solid var(--card);
+              box-shadow: 0 0 0 1px var(--accent), 0 1px 4px rgba(0, 0, 0, 0.25); transform: translate(-50%, -50%); pointer-events: none; }
+    .ticks { position: absolute; left: 2.05rem; right: 0; top: var(--pad); bottom: var(--pad); }
+    .ticks button { position: absolute; left: 0; transform: translateY(-50%); font: inherit; font-size: 0.8rem; border: 0; background: transparent;
+                    color: var(--muted); text-align: left; padding: 0 2px; cursor: pointer; font-variant-numeric: tabular-nums; white-space: nowrap;
+                    line-height: 1.15rem; }
+    .ticks button.on { color: var(--fg); font-weight: 650; }
+    .ticks button b { font-weight: inherit; }
+    .ticks button i { display: none; font-style: normal; font-size: 0.6rem; line-height: 0.75rem; letter-spacing: 0.02em; white-space: nowrap; }
+    .ticks button.match { color: var(--match); background: var(--match-bg); box-shadow: inset 0 0 0 1.5px var(--match); border-radius: 7px;
+                          padding: 3px 7px 4px; margin-left: -5px;
+                          transform: translateY(calc(-3px - 0.575rem)); }
+    .ticks button.match i { display: block; font-weight: 600; }
+    .tabs { display: flex; flex-direction: column; gap: 0.3rem; }
+    .tabs button { font: inherit; font-size: 0.88rem; text-align: left; padding: 0.3rem 0.55rem; border: 1px solid var(--line); border-radius: 7px;
+                   background: transparent; color: var(--fg); cursor: pointer; line-height: 1.2; }
+    .tabs button small { display: block; color: var(--muted); font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+    .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .tabs button.on small { color: rgba(255, 255, 255, 0.85); }
+    .panel h3 { font-size: 0.85rem; margin: 0; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: center; margin: 0.45rem 0 0.8rem; }
+    .toolbar button { font: inherit; font-size: 0.88rem; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card);
+                      color: var(--fg); cursor: pointer; }
+    .toolbar button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .filt { font-size: 0.82rem; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+    .scenes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+    .scenes .scene { width: 10rem; }
+    #scenes-label { text-align: center; }
+    .scene { border: 2px solid transparent; border-radius: 10px; padding: 0; background: var(--card); cursor: pointer; overflow: hidden; text-align: left;
+             font: inherit; color: var(--fg); box-shadow: 0 0 0 1px var(--line); }
+    .scene img { width: 100%; aspect-ratio: 448 / 256; object-fit: cover; display: block; }
+    .scene span { display: block; padding: 6px 9px; font-size: 0.85rem; }
+    .scene.on { border-color: var(--accent); }
+    .hint { font-size: 0.78rem; color: var(--muted); text-align: center; margin: 0.4rem 0 0; }
+    body.dragging { user-select: none; -webkit-user-select: none; cursor: ew-resize; }
+    .stagerow { position: relative; }
+    .stagerow.swipe #paneA { flex: 1 1 0; max-width: var(--swipe-max, none); }
+    .stagerow.swipe #paneB { position: absolute; pointer-events: none; z-index: 1; max-width: none; }
+    .stagerow.swipe .stage.lead, .stagerow.swipe #stageB { box-shadow: 0 0 0 1px var(--line); }
+    #divider { display: none; position: absolute; z-index: 2; width: 0; border-left: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+               pointer-events: none; }
+    .stagerow.swipe #divider { display: block; }
+    #handle { position: absolute; top: 50%; left: -17px; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; background: #fff;
+              border: 1px solid rgba(0, 0, 0, 0.35); cursor: ew-resize; pointer-events: auto; display: grid; place-items: center;
+              font-size: 13px; color: #333; user-select: none; touch-action: none; }
+    .stagerow.swipe.oursRight #tagA, .stagerow.swipe:not(.oursRight) #tagB { left: auto; right: 10px; }
+    .seg { display: inline-flex; }
+    :root { --on-match: #ffffff; }
+    @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --on-match: #0f2410; } }
+    :root[data-theme="dark"] { --on-match: #0f2410; }
+    .viewseg { margin-right: 0.9rem; }
+    .toolbar .viewseg button { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 1rem; font-weight: 600; font-size: 0.92rem;
+                               color: var(--match); border: 1.5px solid var(--match); background: var(--card); }
+    .toolbar .viewseg button:hover { background: var(--match-bg); }
+    .toolbar .viewseg button.on { background: var(--match); color: var(--on-match); border-color: var(--match); }
+    .viewseg svg { width: 1.7rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .viewseg svg .half { fill: currentColor; fill-opacity: 0.28; stroke: none; }
+    .seg button + button { margin-left: -1px; }
+    .seg button:first-child { border-radius: 8px 0 0 8px; }
+    .seg button:last-child { border-radius: 0 8px 8px 0; }
+    @media (max-width: 900px) { .stagerow { flex-wrap: wrap; } .pane { flex: 0 0 100%; } .stagerow > .panel { flex-basis: 100%; } .counts { min-height: 220px; } }
+    :root[data-theme="dark"] { --bg: #1a1a1a; }
+    main { padding-top: 0; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="label" id="inputs-label">Input views</p>
+  <div class="inputs" id="inputs"></div>
+  <div class="stagerow" id="row">
+    <div class="panel" id="countPanel"><h3>Ours</h3><p class="label" style="margin:0">Gaussians</p>
+      <div class="counts" id="counts"><div class="vtrack" id="vtrack" role="slider" tabindex="0" aria-orientation="vertical" aria-label="our primitive count">
+        <div class="vfill" id="vfill"></div><div class="vthumb" id="vthumb"></div></div>
+        <div class="ticks" id="ticks"></div></div></div>
+    <div class="pane" id="paneA"><div class="stage" id="stageA"><iframe id="fa" title="ours"></iframe><div class="tag" id="tagA"></div>
+      <div id="status"></div></div></div>
+    <div class="pane" id="paneB"><div class="stage" id="stageB"><iframe id="fb" title="competitor"></iframe><div class="tag" id="tagB"></div></div></div>
+    <div class="panel" id="compPanel"><h3>Competitor</h3><div class="tabs" id="tabs"></div></div>
+    <div id="divider"><div id="handle" title="drag to move the divider">&#x2194;</div></div>
+  </div>
+  <p class="hint" id="hint"></p>
+  <div class="toolbar" id="toolbar">
+    <span class="seg viewseg" role="group" aria-label="view mode"><button type="button" id="b-sbs" class="on" title="Two viewers side by side"><svg viewBox="0 0 34 20" aria-hidden="true"><rect x="1.5" y="2.5" width="13.5" height="15" rx="2.5"/><rect x="19" y="2.5" width="13.5" height="15" rx="2.5"/></svg><span>Side by side</span></button><button type="button" id="b-swipe" title="One viewer, the competitor laid over ours with a divider"><svg viewBox="0 0 34 20" aria-hidden="true"><rect x="1.5" y="2.5" width="31" height="15" rx="2.5"/><rect class="half" x="1.5" y="2.5" width="15.5" height="15" rx="2.5"/><line x1="17" y1="0.5" x2="17" y2="19.5"/><polyline points="12.5,7 9.5,10 12.5,13"/><polyline points="21.5,7 24.5,10 21.5,13"/></svg><span>Swipe</span></button></span>
+    <span class="seg"><button type="button" id="b-orbit" class="on">Orbit</button><button type="button" id="b-fly">Fly</button></span>
+    <button type="button" id="b-switch">&#x21C4; Switch sides</button>
+    <button type="button" id="b-reset">Reset view</button>
+  </div>
+  <p class="label" id="scenes-label">Scene selection</p>
+  <div class="scenes" id="scenes"></div>
+</main>
+<script src="assets/viewer.js"></script>
+<script>
+  const MAN = {"counts": [28672, 262144], "default_n": 262144, "competitors": [{"id": "locusgs", "name": "LocusGS"}, {"id": "resplat", "name": "ReSplat (init)"}], "scenes": [{"id": "scene_1", "name": "Scene 1", "inputs": [{"frame": 171, "src": "assets/scene1_input1.jpg"}, {"frame": 198, "src": "assets/scene1_input2.jpg"}, {"frame": 202, "src": "assets/scene1_input3.jpg"}, {"frame": 213, "src": "assets/scene1_input4.jpg"}], "settings": {"version": 2, "tonemapping": "none", "highPrecisionRendering": false, "background": {"color": [1.0, 1.0, 1.0]}, "postEffectSettings": {"sharpness": {"enabled": false, "amount": 0}, "bloom": {"enabled": false, "intensity": 0.1, "blurLevel": 2}, "grading": {"enabled": false, "brightness": 1, "contrast": 1, "saturation": 1, "tint": [1, 1, 1]}, "vignette": {"enabled": false, "intensity": 0.5, "inner": 0.3, "outer": 0.75, "curvature": 1}, "fringing": {"enabled": false, "intensity": 0.5}}, "animTracks": [], "cameras": [{"initial": {"position": [0.37911, -0.074156, -1.209015], "target": [-0.133801, -0.083142, -0.057059], "fov": 92.0694}}], "annotations": [], "startMode": "default"}, "params": "noanim&noui&webgl&minpx=0&mincontrib=0&aa&rot=0.000177,0.021500,0.999761,0.003856", "items": {"ours_28672": {"key": "scene1_ours_28672", "n": 28672, "bytes": 2982519, "fmt": "v1", "spec": {"bg": null, "mode": "classic", "eps2d": 0.3}}, "ours_262144": {"key": "scene1_ours_262144", "n": 262144, "bytes": 27263608, "fmt": "v1", "spec": {"bg": null, "mode": "classic", "eps2d": 0.3}}, "locusgs": {"key": "scene1_locusgs", "n": 262144, "bytes": 17826208, "fmt": "v1", "bg": 0.5, "spec": {"bg": 0.5, "mode": "classic", "eps2d": 0.3}}, "resplat": {"key": "scene1_resplat", "n": 28672, "bytes": 7112186, "fmt": "v1", "bg": 0.0, "spec": {"bg": 0.0, "mode": "antialiased", "eps2d": 0.1}}}, "train_focal": 216.237}, {"id": "scene_2", "name": "Scene 2", "inputs": [{"frame": 219, "src": "assets/scene2_input1.jpg"}, {"frame": 223, "src": "assets/scene2_input2.jpg"}, {"frame": 284, "src": "assets/scene2_input3.jpg"}, {"frame": 291, "src": "assets/scene2_input4.jpg"}], "settings": {"version": 2, "tonemapping": "none", "highPrecisionRendering": false, "background": {"color": [1.0, 1.0, 1.0]}, "postEffectSettings": {"sharpness": {"enabled": false, "amount": 0}, "bloom": {"enabled": false, "intensity": 0.1, "blurLevel": 2}, "grading": {"enabled": false, "brightness": 1, "contrast": 1, "saturation": 1, "tint": [1, 1, 1]}, "vignette": {"enabled": false, "intensity": 0.5, "inner": 0.3, "outer": 0.75, "curvature": 1}, "fringing": {"enabled": false, "intensity": 0.5}}, "animTracks": [], "cameras": [{"initial": {"position": [0.644955, -0.075416, -1.073004], "target": [0.092224, 0.053055, 0.002679], "fov": 92.1982}}], "annotations": [], "startMode": "default"}, "params": "noanim&noui&webgl&minpx=0&mincontrib=0&aa&rot=-0.002914,0.002453,-0.999730,0.022901", "items": {"ours_28672": {"key": "scene2_ours_28672", "n": 28672, "bytes": 2982519, "fmt": "v1", "spec": {"bg": null, "mode": "classic", "eps2d": 0.3}}, "ours_262144": {"key": "scene2_ours_262144", "n": 262144, "bytes": 27263608, "fmt": "v1", "spec": {"bg": null, "mode": "classic", "eps2d": 0.3}}, "locusgs": {"key": "scene2_locusgs", "n": 262144, "bytes": 17826208, "fmt": "v1", "bg": 0.5, "spec": {"bg": 0.5, "mode": "classic", "eps2d": 0.3}}, "resplat": {"key": "scene2_resplat", "n": 28672, "bytes": 7112186, "fmt": "v1", "bg": 0.0, "spec": {"bg": 0.0, "mode": "antialiased", "eps2d": 0.1}}}, "train_focal": 215.816}, {"id": "scene_3", "name": "Scene 3", "inputs": [{"frame": 114, "src": "assets/scene3_input1.jpg"}, {"frame": 133, "src": "assets/scene3_input2.jpg"}, {"frame": 151, "src": "assets/scene3_input3.jpg"}, {"frame": 152, "src": "assets/scene3_input4.jpg"}], "settings": {"version": 2, "tonemapping": "none", "highPrecisionRendering": false, "background": {"color": [1.0, 1.0, 1.0]}, "postEffectSettings": {"sharpness": {"enabled": false, "amount": 0}, "bloom": {"enabled": false, "intensity": 0.1, "blurLevel": 2}, "grading": {"enabled": false, "brightness": 1, "contrast": 1, "saturation": 1, "tint": [1, 1, 1]}, "vignette": {"enabled": false, "intensity": 0.5, "inner": 0.3, "outer": 0.75, "curvature": 1}, "fringing": {"enabled": false, "intensity": 0.5}}, "animTracks": [], "cameras": [{"initial": {"position": [-0.148463, -0.038666, -1.274501], "target": [0.216136, -0.119876, 0.050334], "fov": 91.3361}}], "annotations": [], "startMode": "default"}, "params": "noanim&noui&webgl&minpx=0&mincontrib=0&aa&rot=0.000008,0.070299,-0.997525,0.001186", "items": {"ours_28672": {"key": "scene3_ours_28672", "n": 28672, "bytes": 2982519, "fmt": "v1", "spec": {"bg": null, "mode": "classic", "eps2d": 0.3}}, "ours_262144": {"key": "scene3_ours_262144", "n": 262144, "bytes": 27263608, "fmt": "v1", "spec": {"bg": null, "mode": "classic", "eps2d": 0.3}}, "locusgs": {"key": "scene3_locusgs", "n": 262144, "bytes": 17826208, "fmt": "v1", "bg": 0.5, "spec": {"bg": 0.5, "mode": "classic", "eps2d": 0.3}}, "resplat": {"key": "scene3_resplat", "n": 28672, "bytes": 7112186, "fmt": "v1", "bg": 0.0, "spec": {"bg": 0.0, "mode": "antialiased", "eps2d": 0.1}}}, "train_focal": 217.133}]};
+  const $ = id => document.getElementById(id);
+  const fmt = n => n.toLocaleString("en-US");
+  const short = n => n >= 1e6 ? `${Math.floor(n / 1e5) / 10}M` : `${Math.floor(n / 1000)}K`;
+  const TEMPLATE = new TextDecoder().decode(Uint8Array.from(atob(window.__TPL), c => c.charCodeAt(0)));
+  delete window.__TPL;
+  const state = { scene: 0, ni: MAN.counts.indexOf(MAN.default_n), comp: MAN.competitors[0].id, oursLeft: true, split: 0.5,
+                  mode: "orbit", home: null, filter: "train", view: "swipe" };
+  const status = t => { $("status").textContent = t; };
+  const sc = () => MAN.scenes[state.scene];
+  const oursItem = () => sc().items[`ours_${MAN.counts[state.ni]}`];
+  const compItem = () => sc().items[state.comp];
+  const compName = () => MAN.competitors.find(c => c.id === state.comp).name;
+
+  const SCRIPTS = {}, CACHE = new Map(), CAP = 900e6;
+  function loadScript(key) {
+    if (!SCRIPTS[key]) SCRIPTS[key] = new Promise((ok, bad) => {
+      const s = document.createElement("script");
+      s.src = `assets/data/${key}.js`; s.dataset.key = key;
+      s.onload = () => ok(); s.onerror = () => bad(new Error(`data/${key}.js could not be loaded`));
+      document.head.appendChild(s);
+    });
+    return SCRIPTS[key];
+  }
+  function b64bytes(b64) {
+    const n = b64.length, pad = b64.endsWith("==") ? 2 : b64.endsWith("=") ? 1 : 0;
+    const out = new Uint8Array(n / 4 * 3 - pad), C = 4 << 20;
+    let o = 0;
+    for (let i = 0; i < n; i += C) {
+      const s = atob(b64.slice(i, i + C));
+      for (let j = 0; j < s.length; j++) out[o++] = s.charCodeAt(j);
+    }
+    return out;
+  }
+  const inUse = () => new Set([oursItem().key, compItem().key]);
+  const INFLIGHT = new Map();
+  function bytesOf(key) {
+    if (CACHE.has(key)) { const v = CACHE.get(key); CACHE.delete(key); CACHE.set(key, v); return Promise.resolve(v); }
+    if (!INFLIGHT.has(key)) INFLIGHT.set(key, bytesOfLoad(key).finally(() => INFLIGHT.delete(key)));
+    return INFLIGHT.get(key);
+  }
+  async function bytesOfLoad(key) {
+    let v;
+    await loadScript(key);
+    v = b64bytes(window.__D[key]);
+    if (KEYFMT[key] === "v1") v = v1ToPly(v);
+    delete window.__D[key];
+    CACHE.set(key, v);
+    let total = 0;
+    for (const b of CACHE.values()) total += b.length;
+    const keep = inUse();
+    for (const [k, b] of [...CACHE]) {
+      if (total <= CAP) break;
+      if (keep.has(k)) continue;
+      CACHE.delete(k); total -= b.length; delete SCRIPTS[k];
+      const el = document.querySelector(`script[data-key="${k}"]`); if (el) el.remove();
+    }
+    return v;
+  }
+  window.__payload = key => CACHE.get(key);
+
+  const KEYFMT = {};
+  MAN.scenes.forEach(s => Object.values(s.items).forEach(it => { KEYFMT[it.key] = it.fmt || "ply"; }));
+  window.__fname = key => (KEYFMT[key] === "sog" ? "scene.sog" : "scene.ply");
+  const HALF = (() => {
+    const t = new Float32Array(65536);
+    for (let h = 0; h < 65536; h++) {
+      const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023;
+      t[h] = e === 0 ? s * f * 2 ** -24 : e === 31 ? (f ? NaN : s * Infinity) : s * (1 + f / 1024) * 2 ** (e - 15);
+    }
+    return t;
+  })();
+  function v1ToPly(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== "SGV1") throw new Error("not a V1 file");
+    const hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl)));
+    const n = H.n, props = H.props, np = props.length, out = new Float32Array(n * np);
+    let off = 8 + hl;
+    for (const pl of H.planes) {
+      const k = props.indexOf(pl.prop);
+      if (pl.dtype === "f4") {
+        const tmp = new Uint8Array(n * 4);
+        for (let b = 0; b < 4; b++) { const src = u8.subarray(off + b * n, off + (b + 1) * n); for (let i = 0; i < n; i++) tmp[i * 4 + b] = src[i]; }
+        const f = new Float32Array(tmp.buffer); for (let i = 0; i < n; i++) out[i * np + k] = f[i];
+        off += 4 * n;
+      } else {
+        const lo = u8.subarray(off, off + n), hi = u8.subarray(off + n, off + 2 * n);
+        for (let i = 0; i < n; i++) out[i * np + k] = HALF[lo[i] | (hi[i] << 8)];
+        off += 2 * n;
+      }
+    }
+    const head = new TextEncoder().encode(`ply\nformat binary_little_endian 1.0\nelement vertex ${n}\n` +
+      props.map(q => `property float ${q}\n`).join("") + "end_header\n");
+    const res = new Uint8Array(head.length + out.byteLength); res.set(head); res.set(new Uint8Array(out.buffer), head.length);
+    return res;
+  }
+  const bgOf = () => { const g = compItem().bg; return g === undefined ? 0 : g; };
+  const CLASSIC = { mode: "classic", eps2d: 0.3 };
+  const specOf = f => (f === fa ? oursItem().spec : compItem().spec) || CLASSIC;
+  window.__settings = () => { const s = JSON.parse(JSON.stringify(sc().settings)); const g = bgOf(); s.background = { color: [g, g, g] }; return s; };
+  function applyView() {
+    const g = bgOf(), tf = state.filter === "train" ? sc().train_focal : 0;
+    for (const f of [fa, fb]) {
+      const app = appOf(f), cam = camOf(app);
+      if (!cam) continue;
+      cam.clearColor = new cam.clearColor.constructor(g, g, g, 1);
+      const sp = specOf(f), scope = app.graphicsDevice.scope;
+      scope.resolve("sse_train_focal").setValue(tf);
+      scope.resolve("sse_eps2d").setValue(sp.eps2d || 0.3);
+      scope.resolve("sse_aa").setValue(sp.mode === "antialiased" ? 1 : 0);
+      app.renderNextFrame = true;
+    }
+  }
+
+  const fa = $("fa"), fb = $("fb");
+  const appOf = f => f.contentWindow && f.contentWindow.app;
+  const camOf = app => app && app.root && app.root.findComponents("camera")[0];
+  function whenReady(frame, cb) {
+    const app = appOf(frame), ent = app && app.root && app.root.findByName("gsplat");
+    const w = frame.contentWindow, cam = w && w.getCameraState && w.getCameraState();
+    if (ent && ent.gsplat && ent.gsplat.asset && cam) cb(app); else setTimeout(() => whenReady(frame, cb), 150);
+  }
+  function validate() {
+    const it = sc().items;
+    if (!it[state.comp]) state.comp = (MAN.competitors.find(c => it[c.id]) || MAN.competitors[0]).id;
+    if (!oursItem()) {
+      const want = MAN.counts[state.ni]; let best = -1;
+      MAN.counts.forEach((n, i) => { if (it[`ours_${n}`] && (best < 0 || Math.abs(Math.log(n / want)) < Math.abs(Math.log(MAN.counts[best] / want)))) best = i; });
+      state.ni = best;
+    }
+  }
+  async function loadScene() {
+    validate();
+    const s = sc(), a = oursItem(), b = compItem();
+    status(`loading ${s.name}…`);
+    fa.dataset.ready = fb.dataset.ready = ""; state.home = null; lead = "a";
+    $("stageA").classList.add("lead"); $("stageB").classList.remove("lead");
+    await Promise.all([bytesOf(a.key), bytesOf(b.key)]);
+    fa.srcdoc = TEMPLATE.replace("__PARAMS__", s.params).split("__KEY__").join(a.key);
+    fb.srcdoc = TEMPLATE.replace("__PARAMS__", s.params).split("__KEY__").join(b.key);
+    sceneUI(); labels();
+  }
+  let lead = "a";
+  const frameOf = n => (n === "a" ? fa : fb), otherOf = n => (n === "a" ? "b" : "a");
+  function setLead(n) {
+    if (lead === n) return;
+    const w = frameOf(n).contentWindow, ow = frameOf(lead).contentWindow;
+    const snap = ow && ow.getCameraState && ow.getCameraState();
+    if (w && w.setCameraState && snap) w.setCameraState(JSON.parse(JSON.stringify(snap)));
+    lead = n;
+    $("stageA").classList.toggle("lead", n === "a"); $("stageB").classList.toggle("lead", n === "b");
+  }
+  function wire(frame, n) {
+    whenReady(frame, app => {
+      const w = frame.contentWindow;
+      for (const ev of ["pointerdown", "wheel", "keydown", "touchstart"])
+        w.addEventListener(ev, e => { if (e.isTrusted) setLead(n); }, { capture: true, passive: true });
+      app.on("frameend", () => { if (lead === n) { const o = appOf(frameOf(otherOf(n))); if (o) o.renderNextFrame = true; } });
+      app.on("prerender", () => {
+        if (lead === n) return;
+        const cl = camOf(appOf(frameOf(lead))), cm = camOf(app);
+        if (!cl || !cm) return;
+        const p = cl.entity.getPosition(), q = cl.entity.getRotation();
+        cm.entity.setPosition(p.x, p.y, p.z); cm.entity.setRotation(q.x, q.y, q.z, q.w);
+        cm.fov = cl.fov; cm.horizontalFov = cl.horizontalFov; cm.nearClip = cl.nearClip; cm.farClip = cl.farClip;
+      });
+      modeKey(w, state.mode);
+      if (n === "a") state.home = w.getCameraState();
+      app.renderNextFrame = true;
+      frame.dataset.ready = "1"; ready();
+    });
+  }
+  fa.addEventListener("load", () => wire(fa, "a"));
+  fb.addEventListener("load", () => wire(fb, "b"));
+  function ready() { applyView(); if (fa.dataset.ready && fb.dataset.ready) status(""); }
+  let seqA = 0, seqB = 0;
+  async function swapIn(frame, item, label) {
+    const my = frame === fa ? ++seqA : ++seqB, cur = () => (frame === fa ? seqA : seqB) === my;
+    status(`loading ${label} (${(item.bytes / 1e6).toFixed(0)} MB)…`);
+    const bytes = await bytesOf(item.key);
+    if (!cur()) return;
+    const w = frame.contentWindow, app = appOf(frame), ent = app && app.root.findByName("gsplat");
+    if (!ent) { loadScene(); return; }
+    const url = w.URL.createObjectURL(new w.Blob([new w.Uint8Array(bytes)]));
+    app.assets.loadFromUrlAndFilename(url, window.__fname(item.key), "gsplat", (err, asset) => {
+      setTimeout(() => w.URL.revokeObjectURL(url), 30000);
+      if (err || !asset || !cur()) { if (asset) { asset.unload(); app.assets.remove(asset); } if (err) status(`failed: ${err}`); return; }
+      const prev = ent.gsplat.asset, old = typeof prev === "number" ? app.assets.get(prev) : prev;
+      ent.gsplat.asset = asset;
+      app.renderNextFrame = true;
+      const b = appOf(fb); if (b) b.renderNextFrame = true;
+      if (old && old !== asset) { old.unload(); app.assets.remove(old); }
+      status("");
+    });
+    labels();
+  }
+  function setMode(m) {
+    state.mode = m;
+    for (const f of [fa, fb]) modeKey(f.contentWindow, m);
+    $("b-orbit").classList.toggle("on", m === "orbit"); $("b-fly").classList.toggle("on", m === "fly");
+  }
+  function modeKey(w, m) {
+    if (w && w.KeyboardEvent) w.dispatchEvent(new w.KeyboardEvent("keydown", { key: m === "orbit" ? "1" : "2", code: m === "orbit" ? "Digit1" : "Digit2", bubbles: true }));
+  }
+
+  function applySides() {
+    const order = state.oursLeft ? ["countPanel", "paneA", "paneB", "compPanel"] : ["compPanel", "paneB", "paneA", "countPanel"];
+    order.forEach((id, i) => { $(id).style.order = i; });
+    $("row").classList.toggle("oursRight", !state.oursLeft);
+    labels(); placeOverlay();
+  }
+
+  function placeOverlay() {
+    const a = $("paneA"), b = $("paneB"), d = $("divider");
+    if (state.view !== "swipe") { b.style.left = b.style.top = b.style.width = ""; $("stageB").style.clipPath = ""; return; }
+    const ra = a.getBoundingClientRect(), rr = $("row").getBoundingClientRect();
+    const x = ra.left - rr.left, y = ra.top - rr.top;
+    b.style.left = `${x}px`; b.style.top = `${y}px`; b.style.width = `${ra.width}px`;
+    const s = state.split * 100;
+    $("stageB").style.clipPath = state.oursLeft ? `inset(0 0 0 ${s.toFixed(3)}%)` : `inset(0 ${(100 - s).toFixed(3)}% 0 0)`;
+    d.style.left = `${x + state.split * ra.width}px`; d.style.top = `${y}px`; d.style.height = `${ra.height}px`;
+  }
+  function setView(v) {
+    state.view = v;
+    if (v === "swipe") setLead("a");
+    $("row").classList.toggle("swipe", v === "swipe");
+    $("b-sbs").classList.toggle("on", v === "sbs"); $("b-swipe").classList.toggle("on", v === "swipe");
+    $("hint").textContent = v === "swipe"
+      ? "Swipe: drag the handle to move the divider; drag in the view to orbit (look around in Fly), right-drag to pan, scroll to zoom."
+      : "Side by side: drag in either view to orbit (look around in Fly), right-drag to pan, scroll to zoom.";
+    placeOverlay();
+    requestAnimationFrame(placeOverlay);
+  }
+  function labels() {
+    const ours = `Ours · ${fmt(oursItem().n)}`;
+    const comp = `${compName()} · ${fmt(compItem().n)}`;
+    $("tagA").textContent = ours; $("tagB").textContent = comp;
+    setThumb(state.ni);
+    const cn = compItem().n;
+    let mi = 0;
+    MAN.counts.forEach((n, i) => { if (Math.abs(Math.log(n / cn)) < Math.abs(Math.log(MAN.counts[mi] / cn))) mi = i; });
+    document.querySelectorAll("#ticks button").forEach(b => {
+      const i = +b.dataset.i;
+      b.classList.toggle("on", i === state.ni); b.classList.toggle("match", i === mi);
+      b.title = `${fmt(MAN.counts[i])} Gaussians` + (i === mi ? ` (matched to ${compName()}, ${fmt(cn)})` : "");
+    });
+    $("tabs").innerHTML = MAN.competitors.filter(c => sc().items[c.id]).map(c => `<button type="button" data-id="${c.id}" class="${c.id === state.comp ? "on" : ""}">` +
+      `${c.name}<small>${fmt(sc().items[c.id].n)}</small></button>`).join("");
+    document.querySelectorAll("#tabs button").forEach(b => { b.title = `${fmt(sc().items[b.dataset.id].n)} Gaussians`; });
+    document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => {
+      if (b.dataset.id === state.comp) return;
+      state.comp = b.dataset.id; swapIn(fb, compItem(), compName()); applyView(); });
+  }
+  function sceneUI() {
+    const s = sc();
+    $("inputs-label").textContent = `Input views (${s.inputs.length})`;
+    const figs = s.inputs.map(i => `<figure><img src="${i.src}" alt="input view, frame ${i.frame}" /><figcaption>frame ${i.frame}</figcaption></figure>`);
+    $("inputs").innerHTML = figs.join("");
+    document.querySelectorAll(".scene").forEach((b, i) => b.classList.toggle("on", i === state.scene));
+  }
+
+  const NC = MAN.counts.length, stopPct = i => (NC > 1 ? (1 - i / (NC - 1)) * 100 : 50);
+  $("ticks").innerHTML = MAN.counts.map((n, i) => `<button type="button" data-i="${i}" style="top:${stopPct(i)}%"><b>${short(n)}</b><i>matched count</i></button>`).join("");
+  function setThumb(i) {
+    $("vthumb").style.top = `${stopPct(i)}%`; $("vfill").style.top = `${stopPct(i)}%`;
+    $("vtrack").setAttribute("aria-valuenow", MAN.counts[i]); $("vtrack").setAttribute("aria-valuetext", `${fmt(MAN.counts[i])} Gaussians`);
+    document.querySelectorAll("#ticks button").forEach(b => b.classList.toggle("on", +b.dataset.i === i));
+  }
+  const setCount = i => { setThumb(i); if (i === state.ni) return; state.ni = i; swapIn(fa, oursItem(), `Ours · ${fmt(oursItem().n)}`); };
+  document.querySelectorAll("#ticks button").forEach(b => b.onclick = () => setCount(+b.dataset.i));
+  const stopAt = y => { const r = $("vtrack").getBoundingClientRect(); return Math.round((1 - Math.min(1, Math.max(0, (y - r.top) / r.height))) * (NC - 1)); };
+  $("vtrack").addEventListener("pointerdown", e => {
+    e.preventDefault(); const t = $("vtrack"); t.setPointerCapture(e.pointerId); t.focus(); t.classList.add("dragging");
+    let i = stopAt(e.clientY), timer = 0; setThumb(i);
+    const settle = () => { clearTimeout(timer); timer = setTimeout(() => setCount(i), 80); };
+    settle();
+    const move = ev => { const j = stopAt(ev.clientY); if (j !== i) { i = j; setThumb(i); settle(); } };
+    const up = () => { t.removeEventListener("pointermove", move); t.removeEventListener("pointerup", up); t.removeEventListener("pointercancel", up);
+                       t.classList.remove("dragging"); clearTimeout(timer); setCount(i); };
+    t.addEventListener("pointermove", move); t.addEventListener("pointerup", up); t.addEventListener("pointercancel", up);
+  });
+  $("vtrack").addEventListener("keydown", e => {
+    const k = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key];
+    if (k) { e.preventDefault(); setCount(Math.min(NC - 1, Math.max(0, state.ni + k))); }
+    else if (e.key === "Home" || e.key === "End") { e.preventDefault(); setCount(e.key === "Home" ? 0 : NC - 1); }
+  });
+  $("scenes").innerHTML = MAN.scenes.map((s, i) => `<button type="button" class="scene" data-i="${i}" title="${s.name}" aria-label="${s.name}"><img src="${s.inputs[0].src}" alt="" /></button>`).join("");
+  document.querySelectorAll(".scene").forEach(b => b.onclick = () => {
+    const i = +b.dataset.i; if (i === state.scene) return;
+    state.scene = i; loadScene();
+  });
+  $("b-switch").onclick = () => { state.oursLeft = !state.oursLeft; applySides(); };
+  $("b-sbs").onclick = () => setView("sbs"); $("b-swipe").onclick = () => setView("swipe");
+  $("b-orbit").onclick = () => setMode("orbit"); $("b-fly").onclick = () => setMode("fly");
+  const handle = $("handle");
+  handle.addEventListener("mousedown", e => e.preventDefault());
+  handle.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    document.body.classList.add("dragging");
+    const move = ev => { const r = $("paneA").getBoundingClientRect(); state.split = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)); placeOverlay(); };
+    const up = () => {
+      handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", up); handle.removeEventListener("pointercancel", up);
+      document.body.classList.remove("dragging");
+    };
+    handle.addEventListener("pointermove", move); handle.addEventListener("pointerup", up); handle.addEventListener("pointercancel", up);
+  });
+  new ResizeObserver(() => placeOverlay()).observe($("paneA"));
+  $("b-reset").onclick = () => {
+    setLead("a");
+    const w = fa.contentWindow; if (w && w.setCameraState && state.home) w.setCameraState(state.home);
+  };
+  function layout() {
+
+    const ref = window.outerWidth > 200 ? window.outerWidth : window.innerWidth;
+    const refH = window.outerHeight > 200 ? window.outerHeight : window.innerHeight;
+    const col = Math.min(0.88 * ref, window.innerWidth);
+    document.documentElement.style.fontSize = `${Math.max(13, Math.min(28, col / 88)).toFixed(2)}px`;
+    document.querySelector("main").style.width = `${col.toFixed(0)}px`;
+    document.documentElement.style.setProperty("--pane-max", `${(0.6 * refH * 448 / 256).toFixed(0)}px`);
+    document.documentElement.style.setProperty("--swipe-max", `${(0.66 * refH * 448 / 256).toFixed(0)}px`);
+    placeOverlay();
+  }
+  window.addEventListener("resize", layout);
+  layout();
+  applySides();
+  setView(state.view);
+  loadScene();
+  if (window.parent !== window)
+    new ResizeObserver(() => window.parent.postMessage({ viewerHeight: Math.ceil(document.querySelector("main").getBoundingClientRect().height) }, "*")).observe(document.querySelector("main"));
+</script>
+</body>
+</html>
