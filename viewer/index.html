@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FlowSplat: interactive 3D viewer</title>
+  <style>
+    /* The gallery's Camera paths mode with a live stage: these rules repeat the ones of #budget in site.css.
+       .medium, .small and .tiny are the page's breakpoints and --vw its width / 100, both set in layout(). */
+    @font-face { font-family: DM; src: url("../assets/fonts/dm-sans.woff2"); font-weight: 400 700; font-display: swap; }
+    :root { --sky: #60cfff; --glass: #08090b91; --edge: #fff4; --r: 11px; --vw: 1vw; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #08090b; color: #f7f7f9; font: 400 17px/1.5 DM, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+    main { padding: 0 8px 8px; }  /* room for the thumbnails' outline; #viewer-frame in site.css is that much larger */
+    button { font: inherit; color: inherit; border: 0; padding: 0; background: none; cursor: pointer; transition: color 0.2s, background 0.2s, opacity 0.2s; }
+    button, input { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    :focus-visible { outline: 2px solid #229de4; outline-offset: 4px; }
+
+    .scene-name { margin: 0 0 16px; font-size: 16px; font-weight: 500; letter-spacing: -0.015em; }
+    .stage { position: relative; overflow: hidden; isolation: isolate; aspect-ratio: 1440 / 768; border-radius: 12px; background: #16171b; }
+    .stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+    .chip, .pill { position: absolute; background: var(--glass); backdrop-filter: blur(12px); color: #fff; font-size: 14px; }
+    .chip { top: 18px; padding: 5px 12px; border-radius: 20px; max-width: calc(100% - 36px); pointer-events: none; font-variant-numeric: tabular-nums; }
+    .chip:empty { display: none; }
+    #tag { left: 18px; }
+    #status { top: auto; bottom: 22px; left: 50%; transform: translateX(-50%); }  /* in sight while the slider is used */
+    .pill { bottom: 18px; display: flex; height: 39px; padding: 3px; border: 1px solid var(--edge); border-radius: 20px; font-weight: 500; }
+    .pill button { padding: 0 14px; border-radius: 16px; }
+    .pill button:hover { background: #303238; }
+    .pill button[aria-pressed="true"] { background: #f3f5f7; color: #08090b; }
+    .pill button:focus-visible { outline-offset: 1px; }
+    .modes { left: 18px; }
+    .reset { right: 18px; }
+
+    .budget-ctl { max-width: 600px; margin: 30px auto 0; }
+    .readout { margin: 0 0 20px; text-align: center; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.86); }
+    .track { position: relative; }
+    #count { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer; }
+    #count:focus { outline: none; }
+    #count::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #fff var(--p), rgba(255, 255, 255, 0.24) var(--p)); }
+    #count::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+    #count::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.24); }
+    #count::-moz-range-progress { height: 4px; border-radius: 2px; background: #fff; }
+    #count::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+    #count:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(96, 207, 255, 0.55); }
+    #count:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px rgba(96, 207, 255, 0.55); }
+    #ticks { position: relative; height: 34px; margin-top: 6px; }
+    #ticks button { position: absolute; top: 0; transform: translateX(-50%); padding: 8px 6px 0; color: rgba(255, 255, 255, 0.55); font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    #ticks button::before { content: ""; position: absolute; left: 50%; top: 0; width: 1px; height: 5px; background: rgba(255, 255, 255, 0.35); }
+    #ticks button:hover, #ticks button[aria-pressed="true"] { color: #fff; }
+
+    /* Arrows inviting a drag */
+    .hint { position: absolute; top: calc(50% - 11px); left: var(--p); width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
+    .hint.on { opacity: 1; }
+    .hint i { position: absolute; top: -1px; width: 22px; height: 2px; border-radius: 1px; background: #5b93ff; }
+    .hint i::after { content: ""; position: absolute; top: -3px; width: 6px; height: 6px; border: solid #5b93ff; border-width: 2px 2px 0 0; border-radius: 1px; }
+    .hint i:first-child { right: 16px; }
+    .hint i:last-child { left: 16px; }
+    .hint i:first-child::after { left: 0; transform: rotate(-135deg); }
+    .hint i:last-child::after { right: 0; transform: rotate(45deg); }
+    .hint.on i { animation: stretch 1.8s ease-in-out infinite; }
+    .hint.at-start i:first-child, .hint.at-end i:last-child { display: none; }  /* nothing to drag to on that side */
+    @keyframes stretch { 50% { width: 38px; } }
+
+    .scenes { display: flex; gap: clamp(6px, var(--vw), 16px); margin: 24px auto 0; }
+    .scene { min-width: 0; flex: 1; border-radius: 7px; aspect-ratio: 1.82; overflow: hidden; opacity: 0.58; }
+    .scene img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .scene:hover, .scene[aria-pressed="true"] { opacity: 1; }
+    .scene[aria-pressed="true"] { outline: 2px solid var(--sky); outline-offset: 3px; }
+
+    .medium .scene { aspect-ratio: 1.5; }
+    .small .scene-name { font-size: 15px; margin-bottom: 10px; }
+    .small .stage { border-radius: 8px; }
+    .small .chip { top: 10px; padding: 3px 9px; font-size: 12px; max-width: calc(100% - 20px); }
+    .small #tag { left: 10px; }
+    .small #status { top: 10px; bottom: auto; left: auto; right: 10px; transform: none; }
+    .small .pill { bottom: 10px; height: 32px; padding: 2px; font-size: 13px; }
+    .small .pill button { padding: 0 11px; }
+    .small .modes { left: 10px; }
+    .small .reset { right: 10px; }
+    .small .budget-ctl { margin-top: 22px; }
+    .small .readout { font-size: 15px; margin-bottom: 18px; }
+    .small #ticks button { font-size: 13px; }
+    .small .scenes { gap: 9px; margin-top: 18px; overflow-x: auto; padding: 5px 5px 10px; scrollbar-width: thin; }
+    .small .scene { flex: none; width: 22%; aspect-ratio: 1.6; }
+    .tiny .scene-name { font-size: 13px; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+<main>
+  <p class="scene-name" id="scene-name"></p>
+  <div class="stage">
+    <iframe id="view" title="3D reconstruction"></iframe>
+    <div class="chip" id="tag"></div><div class="chip" id="status"></div>
+    <div class="pill modes" role="group" aria-label="Camera control"><button type="button" id="b-orbit" aria-pressed="true">Orbit</button><button type="button" id="b-fly" aria-pressed="false">Fly</button></div>
+    <div class="pill reset"><button type="button" id="b-reset">Reset view</button></div>
+  </div>
+  <div class="budget-ctl" id="budget-ctl">
+    <p class="readout">Number of Gaussians</p>
+    <div class="track">
+      <input id="count" type="range" min="0" step="1" aria-label="Number of Gaussians">
+      <span class="hint" id="hint" aria-hidden="true"><i></i><i></i></span>
+    </div>
+    <div id="ticks"></div>
+  </div>
+  <div class="scenes" id="scenes" role="group" aria-label="Reconstruction scene"></div>
+</main>
+<script>
+  const MAN = {"counts": [16384, 262144, 1048576], "default_n": 262144, "phone_n": 262144, "scenes": [
+    {"id": 1, "name": "Stout’s Shoes", "position": [0.19525, -0.118974, -1.500848], "target": [0.195051, 0.082337, 0.653091], "fov": 95.555, "rot": [0.0, 0.046579, 0.998914, -0.000985], "train_focal": 435.5808, "bytes": [746442, 11431488, 45532706]},
+    {"id": 2, "name": "Capitol monument", "position": [0.052341, -0.385607, -1.263318], "target": [0.050116, 0.018913, -0.140818], "fov": 95.3543, "rot": [0.0, 0.172085, 0.985067, -0.00542], "train_focal": 437.1164, "bytes": [753194, 11504871, 45825236]},
+    {"id": 7, "name": "Furniture showroom", "position": [0.410506, 0.332482, -1.53619], "target": [0.411645, -0.05979, 0.201443], "fov": 89.1887, "rot": [0.0, -0.110787, 0.99384, -0.002887], "train_focal": 486.845, "bytes": [755168, 11511278, 45822738]},
+    {"id": 3, "name": "Colonnade", "position": [-0.10222, -0.418024, -1.125777], "target": [-0.095582, -0.070747, -0.24228], "fov": 95.4172, "rot": [0.0, 0.186197, 0.982333, 0.018779], "train_focal": 436.635, "bytes": [751345, 11455872, 45615971]},
+    {"id": 6, "name": "Grill showroom", "position": [-0.852602, 0.591112, -1.559044], "target": [-0.868671, -1.172262, 1.822984], "fov": 97.495, "rot": [0.0, -0.238011, 0.971222, 0.00885], "train_focal": 420.9861, "bytes": [759465, 11504080, 45732578]},
+    {"id": 5, "name": "Temple courtyard", "position": [0.426716, -0.277923, -1.301306], "target": [0.426893, -0.159576, 0.950468], "fov": 97.6088, "rot": [0.0, 0.026252, 0.999654, 0.001497], "train_focal": 420.1429, "bytes": [750326, 11487587, 45721677]},
+    {"id": 4, "name": "Plaza topiary", "position": [0.026123, -0.110677, -0.695519], "target": [0.026022, -0.077927, -0.041306], "fov": 97.551, "rot": [0.0, 0.025007, 0.999683, -0.003085], "train_focal": 420.5706, "bytes": [759617, 11571000, 46100683]}
+  ]};
+  const $ = id => document.getElementById(id);
+  const fmt = n => n.toLocaleString("en-US");
+  const short = n => n < 1048576 ? `${n / 1024}K` : `${n / 1048576}M`;
+  let TEMPLATE = "";
+  const PARAMS = "noanim&noui&webgl&minpx=0&mincontrib=0&aa&rot=";
+  const BG = 0.4, CAP = 125e6, NC = MAN.counts.length;
+  const PHONE = matchMedia("(max-width: 700px)").matches;
+  const state = { scene: 0, ni: MAN.counts.indexOf(PHONE ? MAN.phone_n : MAN.default_n), mode: "orbit", home: null };
+  const frame = $("view");
+  const status = t => { $("status").textContent = t; };
+  const sc = () => MAN.scenes[state.scene];
+  const item = () => { const n = MAN.counts[state.ni]; return { n, key: `scene${sc().id}_${n}` }; };
+
+  // Decoded buffers; CAP holds all budgets of one scene. Only the latest choice downloads, an earlier one is cancelled.
+  const CACHE = new Map();
+  let download = null;
+  async function fetchBytes(key, size, signal) {
+    const response = await fetch('assets/data/' + key + '.bin', { signal });
+    if (!response.ok) throw new Error("Missing scene");
+    let got = 0;
+    const progress = new TransformStream({ transform(chunk, out) {
+      got += chunk.length;
+      if (!signal.aborted) status(`loading\u2026 ${Math.floor(100 * got / size)}% of ${(size / 1e6).toFixed(size < 1e7 ? 1 : 0)} MB`);
+      out.enqueue(chunk);
+    } });
+    const stream = response.body.pipeThrough(progress).pipeThrough(new DecompressionStream('gzip'));
+    const packed = new Uint8Array(await new Response(stream).arrayBuffer());
+    signal.throwIfAborted();
+    status("preparing\u2026");
+    await new Promise(done => setTimeout(done, 30));  // let the message paint before the page is busy
+    signal.throwIfAborted();
+    const v = v1ToPly(packed);
+    CACHE.set(key, v);
+    let total = 0;
+    for (const b of CACHE.values()) total += b.length;
+    for (const [k, b] of [...CACHE]) {
+      if (total <= CAP) break;
+      if (k === key || k === item().key) continue;
+      CACHE.delete(k); total -= b.length;
+    }
+    return v;
+  }
+  function bytesOf(key) {
+    if (download && download.key !== key) { download.abort.abort(); download = null; }
+    if (CACHE.has(key)) { const v = CACHE.get(key); CACHE.delete(key); CACHE.set(key, v); return Promise.resolve(v); }
+    if (!download) {
+      const mine = download = { key, abort: new AbortController() };
+      mine.bytes = fetchBytes(key, sc().bytes[state.ni], mine.abort.signal).finally(() => { if (download === mine) download = null; });
+    }
+    return download.bytes;
+  }
+  const HALF = (() => {
+    const t = new Float32Array(65536);
+    for (let h = 0; h < 65536; h++) {
+      const s = h & 0x8000 ? -1 : 1, e = (h >> 10) & 31, f = h & 1023;
+      t[h] = e === 0 ? s * f * 2 ** -24 : e === 31 ? (f ? NaN : s * Infinity) : s * (1 + f / 1024) * 2 ** (e - 15);
+    }
+    return t;
+  })();
+  function v1ToPly(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== "SGV1") throw new Error("not a V1 file");
+    const hl = dv.getUint32(4, true), H = JSON.parse(new TextDecoder().decode(u8.subarray(8, 8 + hl)));
+    const n = H.n, props = H.props, np = props.length;
+    const head = `ply\nformat binary_little_endian 1.0\nelement vertex ${n}\n` + props.map(q => `property float ${q}\n`).join("") + "end_header\n";
+    // A comment pads the header to a multiple of 4 bytes, so the floats are written in place
+    const start = Math.ceil((head.length + 9) / 4) * 4, res = new Uint8Array(start + n * np * 4), out = new Float32Array(res.buffer, start);
+    res.set(new TextEncoder().encode(head.replace("element", `comment${" ".repeat(start - head.length - 8)}\nelement`)));
+    let off = 8 + hl;
+    for (const pl of H.planes) {
+      const k = props.indexOf(pl.prop);
+      if (pl.dtype === "f4") {
+        const tmp = new Uint8Array(n * 4);
+        for (let b = 0; b < 4; b++) { const src = u8.subarray(off + b * n, off + (b + 1) * n); for (let i = 0; i < n; i++) tmp[i * 4 + b] = src[i]; }
+        const f = new Float32Array(tmp.buffer); for (let i = 0; i < n; i++) out[i * np + k] = f[i];
+        off += 4 * n;
+      } else {
+        const lo = u8.subarray(off, off + n), hi = u8.subarray(off + n, off + 2 * n);
+        for (let i = 0; i < n; i++) out[i * np + k] = HALF[lo[i] | (hi[i] << 8)];
+        off += 2 * n;
+      }
+    }
+    return res;
+  }
+
+  window.__payload = key => CACHE.get(key);
+  window.__fname = () => "scene.ply";
+  window.__settings = () => ({
+    version: 2, tonemapping: "none", highPrecisionRendering: false, background: { color: [BG, BG, BG] },
+    postEffectSettings: {
+      sharpness: { enabled: false, amount: 0 },
+      bloom: { enabled: false, intensity: 0.1, blurLevel: 2 },
+      grading: { enabled: false, brightness: 1, contrast: 1, saturation: 1, tint: [1, 1, 1] },
+      vignette: { enabled: false, intensity: 0.5, inner: 0.3, outer: 0.75, curvature: 1 },
+      fringing: { enabled: false, intensity: 0.5 }
+    },
+    animTracks: [], cameras: [{ initial: { position: sc().position, target: sc().target, fov: sc().fov } }],
+    annotations: [], startMode: "default"
+  });
+
+  const appOf = () => frame.contentWindow && frame.contentWindow.app;
+  const camOf = app => app && app.root && app.root.findComponents("camera")[0];
+  let seq = 0, opened = 0;  // the latest choice; the latest page put in the frame
+  async function loadScene() {
+    const my = ++seq, s = sc(), key = item().key;
+    state.home = null; sceneUI(); labels(); status("loading\u2026");
+    if (!TEMPLATE) return;  // start() loads the latest choice
+    opened++; frame.removeAttribute("srcdoc");  // the previous scene leaves the stage and the GPU
+    try { await bytesOf(key); } catch (e) { if (my === seq) status(e.message); return; }
+    if (my !== seq) return;
+    frame.srcdoc = TEMPLATE.replace("__PARAMS__", PARAMS + s.rot).split("__KEY__").join(key);
+  }
+  function whenReady(my, cb) {
+    if (my !== opened) return;
+    const w = frame.contentWindow, app = appOf(), ent = app && app.root && app.root.findByName("gsplat");
+    if (ent && ent.gsplat && ent.gsplat.asset && w.getCameraState && w.getCameraState()) cb(w, app);
+    else setTimeout(() => whenReady(my, cb), 150);
+  }
+  frame.addEventListener("load", () => {
+    const my = opened, choice = seq, w = frame.contentWindow;
+    if (!w || !frame.srcdoc) return;
+    let active = false;
+    w.addEventListener("pointerdown", () => { active = true; }, { capture: true, passive: true });
+    frame.onmouseleave = () => { active = false; };
+    w.addEventListener("wheel", e => { if (!active) e.stopImmediatePropagation(); }, { capture: true, passive: true });
+    whenReady(my, (win, app) => {
+      const cam = camOf(app), scope = app.graphicsDevice.scope;
+      cam.clearColor = new cam.clearColor.constructor(BG, BG, BG, 1);
+      scope.resolve("sse_train_focal").setValue(sc().train_focal);
+      scope.resolve("sse_eps2d").setValue(0.3);
+      scope.resolve("sse_aa").setValue(0);
+      modeKey(state.mode);
+      state.home = win.getCameraState();
+      app.renderNextFrame = true;
+      if (choice === seq) status("");
+    });
+  });
+  async function swapIn() {
+    const my = ++seq, key = item().key;
+    labels(); status("loading\u2026");
+    if (!TEMPLATE) return;
+    let bytes;
+    try { bytes = await bytesOf(key); } catch (e) { if (my === seq) status(e.message); return; }
+    if (my !== seq) return;
+    const w = frame.contentWindow, app = appOf(), ent = app && app.root && app.root.findByName("gsplat");
+    if (!ent || !ent.gsplat || !state.home) { loadScene(); return; }
+    const url = w.URL.createObjectURL(new w.Blob([new w.Uint8Array(bytes)]));
+    app.assets.loadFromUrlAndFilename(url, "scene.ply", "gsplat", (err, asset) => {
+      setTimeout(() => w.URL.revokeObjectURL(url), 30000);
+      if (err || !asset || my !== seq) { if (asset) { asset.unload(); app.assets.remove(asset); } if (err && my === seq) status(`${err}`); return; }
+      const prev = ent.gsplat.asset, old = typeof prev === "number" ? app.assets.get(prev) : prev;
+      ent.gsplat.asset = asset;
+      app.renderNextFrame = true;
+      if (old && old !== asset) { old.unload(); app.assets.remove(old); }
+      status("");
+    });
+  }
+  function modeKey(m) {
+    const w = frame.contentWindow;
+    if (w && w.KeyboardEvent) w.dispatchEvent(new w.KeyboardEvent("keydown", { key: m === "orbit" ? "1" : "2", code: m === "orbit" ? "Digit1" : "Digit2", bubbles: true }));
+  }
+  function setMode(m) {
+    state.mode = m; modeKey(m);
+    $("b-orbit").setAttribute("aria-pressed", m === "orbit"); $("b-fly").setAttribute("aria-pressed", m === "fly");
+  }
+  function labels() { $("tag").textContent = `${fmt(item().n)} Gaussians`; setThumb(state.ni); }
+  function sceneUI() {
+    $("scene-name").textContent = sc().name;
+    document.querySelectorAll(".scene").forEach((b, i) => b.setAttribute("aria-pressed", i === state.scene));
+  }
+
+  const slider = $("count"), stopAt = i => `calc(var(--r) + (100% - 2 * var(--r)) * ${i / (NC - 1)})`;
+  slider.max = NC - 1;
+  $("ticks").innerHTML = MAN.counts.map((n, i) => `<button type="button" data-i="${i}" style="left:${stopAt(i)}" title="${fmt(n)} Gaussians">${short(n)}</button>`).join("");
+  function setThumb(i) {
+    slider.value = i; $("budget-ctl").style.setProperty("--p", stopAt(i));
+    slider.setAttribute("aria-valuetext", `${fmt(MAN.counts[i])} Gaussians`);
+    document.querySelectorAll("#ticks button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.i === i));
+    $("hint").classList.toggle("at-start", i === 0); $("hint").classList.toggle("at-end", i === NC - 1);
+  }
+  let settle = 0;
+  const setCount = i => { clearTimeout(settle); setThumb(i); if (i === state.ni) return; state.ni = i; swapIn(); };
+  document.querySelectorAll("#ticks button").forEach(b => b.onclick = () => setCount(+b.dataset.i));
+  // A drag loads a budget it rests on, not the ones it passes
+  slider.oninput = () => { const i = +slider.value; setThumb(i); clearTimeout(settle); settle = setTimeout(setCount, 80, i); };
+  slider.onchange = () => setCount(+slider.value);
+
+  // The arrows show once the slider is in view, until its first use in this visit; the page remembers it (galleries.js)
+  if (location.hash !== "#slider-used") {
+    const seen = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) { seen.disconnect(); $("hint").classList.add("on"); }
+    }, { threshold: 1 });
+    seen.observe($("budget-ctl"));
+    const used = e => {
+      if (e.key === "Tab" || e.key === "Shift") return;
+      seen.disconnect(); $("hint").classList.remove("on");
+      window.parent.postMessage({ type: "flowsplat:slider-used" }, "*");
+      for (const type of ["pointerdown", "keydown", "input", "click"]) $("budget-ctl").removeEventListener(type, used);
+    };
+    for (const type of ["pointerdown", "keydown", "input", "click"]) $("budget-ctl").addEventListener(type, used);
+  }
+
+  $("scenes").innerHTML = MAN.scenes.map((s, i) => `<button type="button" class="scene" data-i="${i}" title="${s.name}"><img src="assets/scene${s.id}.jpg" alt="${s.name}" /></button>`).join("");
+  document.querySelectorAll(".scene").forEach(b => b.onclick = () => {
+    const i = +b.dataset.i; if (i === state.scene) return;
+    state.scene = i; loadScene();
+    const row = $("scenes"); row.scrollLeft = b.offsetLeft - row.offsetLeft - (row.clientWidth - b.offsetWidth) / 2;
+  });
+  $("b-orbit").onclick = () => setMode("orbit"); $("b-fly").onclick = () => setMode("fly");
+  $("b-reset").onclick = () => { const w = frame.contentWindow; if (w && w.setCameraState && state.home) w.setCameraState(state.home); };
+  // The breakpoints are the page's, not this frame's
+  function layout() {
+    let page = window;
+    try { if (window.parent.innerWidth) page = window.parent; } catch { /* opened from another origin */ }
+    const root = document.documentElement;
+    root.style.setProperty("--vw", `${page.innerWidth / 100}px`);
+    for (const [name, width] of [["medium", 960], ["small", 760], ["tiny", 380]]) root.classList.toggle(name, page.matchMedia(`(max-width: ${width}px)`).matches);
+  }
+  window.addEventListener("resize", layout);
+  layout(); sceneUI(); labels(); status("loading\u2026");
+  if (window.parent !== window)
+    new ResizeObserver(() => window.parent.postMessage({ type: "flowsplat:height", height: document.querySelector("main").getBoundingClientRect().height }, "*")).observe(document.querySelector("main"));
+  // The controls are in place before the renderer (4.7 MB) arrives
+  function start() {
+    TEMPLATE = new TextDecoder().decode(Uint8Array.from(atob(window.__TPL), c => c.charCodeAt(0)));
+    delete window.__TPL;
+    if (!window.DecompressionStream || !document.createElement("canvas").getContext("webgl2")) status("Use a WebGL 2 browser with gzip support for the 3D viewer.");
+    else loadScene();
+  }
+</script>
+<script src="assets/viewer.js" onload="start()"></script>
+</body>
+</html>

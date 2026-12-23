@@ -1,142 +1,80 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FlowSplat: Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows</title>
-  <meta name="description" content="FlowSplat is a feed-forward 3D Gaussian Splatting reconstruction model that learns where to place primitives by modeling a scene-conditioned distribution over 3D space with normalizing flows.">
-  <meta property="og:title" content="FlowSplat: Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows">
-  <meta property="og:type" content="website">
-  <meta property="og:image" content="assets/teaser.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap" rel="stylesheet">
-  <style>    :root { --text: #1a1a1a; --muted: #5c5c5c; --link: #2563eb; --rule: #e5e5e5; --bg: #ffffff; --dark: #1a1a1a; }
-    * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    body { margin: 0; background: var(--bg); color: var(--text); font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 20px; line-height: 1.65; -webkit-font-smoothing: antialiased; }
-    a { color: var(--link); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .wrap { max-width: 1000px; margin: 0 auto; padding: 0 28px; }
-    .wrap.wide { max-width: 1240px; }
-    section { padding: 52px 0; }
-    h2 { font-family: "Newsreader", Georgia, serif; font-size: 2.6rem; line-height: 1.15; font-weight: 400; letter-spacing: -0.015em; margin: 0 0 30px; text-align: center; }
-    p { margin: 0 0 18px; }
-    header.hero { padding: 96px 0 28px; text-align: center; }
-    h1 { margin: 0 0 40px; font-weight: 400; }
-    h1 .name { display: block; font-family: "Newsreader", Georgia, serif; font-size: clamp(4rem, 8vw, 6.4rem); line-height: 1; letter-spacing: -0.025em; }
-    h1 .sub { display: block; font-size: clamp(1.15rem, 2.15vw, 1.7rem); line-height: 1.32; font-weight: 400; letter-spacing: -0.012em; margin: 26px auto 0; color: #3a3a3a; white-space: nowrap; }
-    @media (min-width: 1100px) { h1 .sub { margin: 26px -60px 0; } }
-    .authors { font-size: 1.3rem; line-height: 1.9; margin: 0 0 8px; }
-    .authors span { display: inline-block; margin: 0 14px; white-space: nowrap; }
-    .authors sup, .affil sup { font-size: 0.62em; margin-left: 1px; }
-    .affil { color: var(--muted); font-size: 1.1rem; margin: 0 0 36px; }
-    .affil span { margin: 0 14px; white-space: nowrap; }
-    .buttons { margin: 0; }
-    .buttons a { display: inline-flex; align-items: center; gap: 9px; margin: 5px 6px; padding: 12px 28px; border-radius: 999px; background: var(--dark); color: #fff; font-size: 1.05rem; font-weight: 500; transition: transform 0.15s, background 0.15s; }
-    .buttons a:hover { background: #3a3a3a; text-decoration: none; transform: translateY(-1px); }
-    .tldr { max-width: 860px; margin: 44px auto 0; font-size: 1.15rem; line-height: 1.6; text-wrap: balance; }
-    .tldr strong { margin-right: 6px; }
-    .tldr span { white-space: nowrap; }
-    figure { margin: 0; }
-    figure img { width: 100%; height: auto; display: block; }
-    .caption { color: var(--muted); font-size: 1rem; line-height: 1.6; text-align: justify; margin: 26px 0 0; }
-    section.teaser { padding: 44px 0 52px; }
-    .prose { max-width: 860px; margin: 0 auto; }
-    section.band { background: #f5f5f6; padding: 68px 0 60px; margin: 20px 0; }
-    .lead { max-width: 860px; margin: 0 auto 36px; }
-    .dark { background: var(--dark); color: #fff; margin: 40px 0 20px; padding: 44px 0 52px; }
-    .dark section { padding: 56px 0; }
-    .dark .lead { color: rgba(255, 255, 255, 0.86); }
-    @media (min-width: 761px) { #gallery .lead { max-width: none; font-size: 0.94em; text-align: center; text-wrap: balance; } }
-    .dark .caption { color: rgba(255, 255, 255, 0.62); }
-    .dark .caption strong { color: rgba(255, 255, 255, 0.96); }
-    .stage { position: relative; aspect-ratio: 1440 / 768; border-radius: 10px; overflow: hidden; }
-    .stage video, .stage img { position: absolute; top: -1px; left: -1px; width: calc(100% + 2px); height: calc(100% + 2px); object-fit: cover; display: block; }
-    .stage video { opacity: 0; }
-    .stage video.on { opacity: 1; }
-    .stage.live img { visibility: hidden; }
-    .bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: #fff; transform: scaleX(0); transform-origin: left; opacity: 0; transition: transform 0.25s, opacity 0.3s; }
-    .stage.wait .bar { opacity: 0.85; transition-delay: 0s, 0.5s; }
-    .stage.busy .bar { opacity: 0.85; transform: none !important; transition-delay: 0s, 0.4s; animation: pulse 1.2s ease-in-out infinite; }
-    @keyframes pulse { 50% { background: rgba(255, 255, 255, 0.25); } }
-    .thumbs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 30px; }
-    .thumbs button { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 7px; overflow: hidden; opacity: 0.45; outline: 2px solid transparent; outline-offset: 3px; transition: opacity 0.15s; }
-    .thumbs button:hover { opacity: 0.8; }
-    .thumbs button.on { opacity: 1; outline-color: #fff; }
-    .thumbs img { width: 100%; height: auto; display: block; aspect-ratio: 1440 / 768; object-fit: cover; }
-    .slider { max-width: 600px; margin: 30px auto 0; --r: 11px; }
-    .slider .readout { text-align: center; margin: 0 0 14px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.86); }
-    .slider .readout b { color: #fff; font-weight: 650; }
-    .rng { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 22px; margin: 0; background: transparent; cursor: pointer; --p: 100%; }
-    .rng:focus { outline: none; }
-    .rng::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, #fff var(--p), rgba(255, 255, 255, 0.24) var(--p)); }
-    .rng::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
-    .rng::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.24); }
-    .rng::-moz-range-progress { height: 4px; border-radius: 2px; background: #fff; }
-    .rng::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
-    .rng:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(157, 184, 245, 0.55); }
-    .stops { position: relative; height: 34px; margin-top: 6px; }
-    .stops button { position: absolute; top: 0; transform: translateX(-50%); padding: 8px 6px 0; border: 0; background: none; color: rgba(255, 255, 255, 0.5); font: inherit; font-size: 0.82rem; font-variant-numeric: tabular-nums; cursor: pointer; white-space: nowrap; }
-    .stops button::before { content: ""; position: absolute; left: 50%; top: 0; width: 1px; height: 5px; background: rgba(255, 255, 255, 0.35); }
-    .stops button:hover, .stops button.on { color: #fff; }
-    .track { position: relative; }
-    #gal-ctl .readout { margin-bottom: 20px; }
-    .hint { position: absolute; top: calc(50% - 11px); left: calc(var(--r) + (100% - 2 * var(--r)) * var(--at, 0.5)); width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity 0.4s; }
-    .hint.on { opacity: 1; }
-    .hint i { position: absolute; top: -1px; width: 22px; height: 2px; border-radius: 1px; background: #5b93ff; }
-    .hint i::after { content: ""; position: absolute; top: -3px; width: 6px; height: 6px; border: solid #5b93ff; border-width: 2px 2px 0 0; border-radius: 1px; }
-    .hint i:first-child { right: 16px; }
-    .hint i:last-child { left: 16px; }
-    .hint i:first-child::after { left: 0; transform: rotate(-135deg); }
-    .hint i:last-child::after { right: 0; transform: rotate(45deg); }
-    .hint.on i { animation: stretch 1.8s ease-in-out infinite; }
-    @keyframes stretch { 50% { width: 38px; } }
-    @media (prefers-reduced-motion: reduce) { .hint.on i { animation: none; } }
-    .refine { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; max-width: 1060px; margin: 0 auto; }
-    .example + .example { margin-top: 64px; }
-    .example + .example figcaption { display: none; }
-    .refine figcaption { text-align: center; font-size: 1.05rem; font-weight: 550; margin-bottom: 10px; color: rgba(255, 255, 255, 0.9); }
-    .refine .pane { position: relative; aspect-ratio: 842 / 886; border-radius: 8px; overflow: hidden; background: #262626; }
-    .refine .pane img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-    .refine .box { position: absolute; border: 2px solid #ff4d3d; border-radius: 2px; pointer-events: none; left: 30.12%; top: 57.49%; width: 40%; height: 39.98%; }
-    .refine figure:not(:nth-child(3n+1)) .pane { outline: 2px solid #ff4d3d; outline-offset: -2px; }
-    @media (max-width: 760px) {
-      .thumbs { grid-template-columns: repeat(4, 1fr); }
-      .refine { grid-template-columns: 1fr 1fr; }
-      .example + .example figcaption { display: block; }
-      .refine figure:nth-child(3n+1) { grid-column: 1 / -1; max-width: 70%; margin: 0 auto; width: 100%; }
-      .dark section { padding: 40px 0; }
-    }
-    pre { background: #f5f5f5; border-radius: 10px; padding: 24px 26px; margin: 0; overflow-x: auto; font-size: 0.8rem; line-height: 1.65; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    .bib { position: relative; max-width: 930px; margin: 0 auto; }
-    #copy { position: absolute; top: 9px; right: 9px; width: 34px; height: 34px; padding: 8px; border: 0; border-radius: 7px; background: #f5f5f5; color: #666; cursor: pointer; transition: background 0.2s, color 0.2s; }
-    #copy:hover { background: #e6e6e6; color: #1a1a1a; }
-    #copy svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    #copy .tick, #copy.done .clip { display: none; }
-    #copy.done .tick { display: block; }
-    footer a { color: inherit; text-decoration: underline; }
-    footer { color: var(--muted); font-size: 0.9rem; text-align: center; padding: 34px 0 48px; border-top: 1px solid var(--rule); }
-    @media (max-width: 760px) {
-      .affil span { display: inline-block; margin: 0 8px; }
-      body { font-size: 17px; }
-      section { padding: 38px 0; }
-      header.hero { padding-top: 64px; }
-      .caption { text-align: left; }
-      pre { font-size: 0.72rem; padding: 18px; }
-      #copy { top: 5px; right: 6px; width: 32px; height: 32px; padding: 7px; }
-      h1 .name { font-size: 3.5rem; }
-      h1 .sub { font-size: 1.22rem; margin-top: 18px; white-space: normal; text-wrap: balance; }
-      h2 { font-size: 1.95rem; }
-      .authors { font-size: 1.1rem; }
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090b">
+<title>FlowSplat · Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows</title>
+<meta name="description" content="Explore how FlowSplat learns where to place 3D Gaussians from sparse views, from the first uniform samples to a complete reconstruction.">
+<meta property="og:title" content="FlowSplat · Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows">
+<meta property="og:type" content="website">
+<meta property="og:description" content="Explore how FlowSplat learns where to place 3D Gaussians from sparse views, from the first uniform samples to a complete reconstruction.">
+<meta property="og:url" content="https://guy-levy.github.io/flowsplat-page/">
+<meta property="og:image" content="https://guy-levy.github.io/flowsplat-page/assets/thumbnail.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="FlowSplat: Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows, next to a cube of uniform samples.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://guy-levy.github.io/flowsplat-page/assets/thumbnail.jpg">
+<link rel="icon" href="assets/mark.svg">
+<link rel="preload" href="assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
+<script src="galleries.js" defer></script>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 2v19m-8-8 8 8 8-8"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 3.7a1 1 0 0 1 1.5-.86l14 8.3a1 1 0 0 1 0 1.72l-14 8.3A1 1 0 0 1 6 20.3Z"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M7 4v16M17 4v16"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v12h1"/></symbol>
+</defs></svg>
+<header id="mast">
+  <a class="brand" href="#intro"><img src="assets/mark.svg" alt="">FlowSplat</a>
+  <nav aria-label="Research sections" id="navigation">
+    <a href="#overview">Overview</a><a href="#method">Method</a><a href="#scenes">Scenes</a><a href="#refinement">Refinement</a><a href="#results">Results</a><a href="#citation">Cite</a>
+  </nav>
+  <a class="paper-link" href="https://arxiv.org/pdf/2611.41893" target="_blank" rel="noopener">Paper <svg><use href="#arrow"/></svg></a>
+  <button class="menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="navigation"><i></i><i></i></button>
+</header>
+<main>
+<section id="intro" aria-label="Interactive introduction">
+  <div class="pin">
+    <div id="intro-backdrop"></div>
+    <iframe id="intro-frame" title="The five flow blocks transform samples into a 3D patio" src="intro/index.html" tabindex="-1"></iframe>
+    <div class="cover">
+      <h1>FlowSplat</h1>
+      <p>Global Gaussian Allocation for<br>Sparse-View Reconstruction<br>Using Normalizing Flows</p>
+      <button data-film class="watch"><span><svg><use href="#play"/></svg></span>Watch video <small>1:59</small></button>
+    </div>
+    <div class="story">
+      <div class="narration">
+        <p>Input images condition a <em>normalizing flow</em>.</p>
+        <p>Uniform samples flow to <em>3D positions</em> across the scene.</p>
+        <p>A <em>point transformer</em> predicts each Gaussian’s appearance and shape.</p>
+        <p>Rendered from <em>four input views</em>.</p>
+      </div>
+      <div class="chapters">
+        <button data-progress=".21">Input views</button><button data-progress=".48">Allocation</button><button data-progress=".70">Attributes</button><button data-progress="1">Reconstruction</button>
+      </div>
+    </div>
+    <div class="intro-foot">
+      <button id="autoplay"><svg><use href="#play"/></svg><span>Play intro</span></button>
+      <button class="scroll" data-progress=".21">Scroll to explore <svg><use href="#down"/></svg></button>
+      <span class="orbit-hint">Drag to look around</span><a href="#overview" class="skip">Skip intro <svg><use href="#down"/></svg></a>
+    </div>
+    <div class="meter"></div>
+  </div>
+</section>
 
-  <header class="hero">
-    <div class="wrap">
-      <h1><span class="name">FlowSplat</span><span class="sub">Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows</span></h1>
+<section id="overview" class="paper light">
+  <div class="wrap">
+    <div class="byline">
+      <h2>FlowSplat</h2>
+      <p class="full-title">Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows</p>
       <p class="authors">
         <span><a href="https://guy-levy.github.io/">Guy Levy</a><sup>1</sup></span>
         <span><a href="https://danacohen95.github.io/">Dana Cohen-Bar</a><sup>1</sup></span>
@@ -145,324 +83,115 @@
         <span><a href="https://danielcohenor.com/">Daniel Cohen-Or</a><sup>1</sup></span>
       </p>
       <p class="affil"><span><sup>1</sup>Tel Aviv University</span><span><sup>2</sup>Google DeepMind</span></p>
-      <p class="buttons">
-        <a href="https://arxiv.org/pdf/2611.41893"><svg width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>Paper</a>
-        <a href="https://arxiv.org/abs/2611.41893"><svg width="19" height="19" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2"></path></svg>arXiv</a>
-      </p>
+
+      <div class="links">
+        <a class="solid" href="https://arxiv.org/pdf/2611.41893" target="_blank" rel="noopener">Paper <svg><use href="#arrow"/></svg></a>
+        <a href="https://arxiv.org/abs/2611.41893" target="_blank" rel="noopener">arXiv <svg><use href="#arrow"/></svg></a>
+        <button type="button" class="soon" disabled>Code <span>(coming soon)</span></button>
+      </div>
       <p class="tldr"><strong>TL;DR</strong> FlowSplat is a <span>feed-forward</span> 3DGS method that learns where to place primitives by modeling the allocation as a continuous distribution over 3D space.</p>
     </div>
-  </header>
+    <figure class="paper-figure teaser-figure">
+      <a href="assets/teaser.png"><img src="assets/teaser.png" alt="FlowSplat overview: a continuous global distribution predicted from the input views, samples drawn from it at two budgets (4K and 1M), and the resulting reconstructions with their density visualizations" width="2600" height="976"></a>
+      <figcaption><strong>FlowSplat</strong> reconstructs 3DGS scenes from sparse views by modeling primitive positions as samples from a continuous, scene-conditioned spatial distribution <strong>(1)</strong>. This representation supports sampling an arbitrary number of primitives <strong>(2)</strong>. A point Transformer then predicts the remaining Gaussian attributes from local image features and neighboring primitives, producing reconstructions at different levels of detail, shown here with 4K and 1M Gaussians, alongside color-coded visualizations of their spatial density <strong>(3)</strong>.</figcaption>
+    </figure>
+  </div>
+</section>
 
-  <section class="teaser">
-    <div class="wrap wide">
-      <figure><a href="assets/teaser.png"><img src="assets/teaser.png" alt="FlowSplat overview: a continuous global distribution predicted from the input views, samples drawn from it at two budgets (4K and 1M), and the resulting reconstructions with their density visualizations" width="2600" height="963"></a></figure>
-      <p class="caption"><strong>FlowSplat</strong> reconstructs 3DGS scenes from sparse views by modeling primitive positions as samples from a continuous, scene-conditioned spatial distribution <strong>(1)</strong>. This representation supports sampling an arbitrary number of primitives <strong>(2)</strong>. A point Transformer then predicts the remaining Gaussian attributes from local image features and neighboring primitives, producing reconstructions at different levels of detail, shown here with 4K and 1M Gaussians, alongside color-coded visualizations of their spatial density <strong>(3)</strong>.</p>
-    </div>
-  </section>
-
-
-  <section class="band">
-    <div class="wrap prose">
-      <h2>Abstract</h2>
+<section id="abstract" class="band light">
+  <div class="wrap">
+    <h2 class="section-title">Abstract</h2>
+    <div class="prose">
       <p>Gaussian Splatting has become a widely adopted 3D scene representation, combining high visual fidelity with fast rendering. Although the local appearance of primitives is relatively straightforward to optimize, allocating a finite set of primitives across an entire scene is a challenging global optimization problem. Per-scene optimization techniques typically address this through heuristics for initialization, densification, and pruning. In feed-forward reconstruction, where these heuristics are difficult to apply, primitive allocation often relies on pixel-aligned prediction or decoders with learned queries that have fixed budgets.</p>
       <p>We introduce <strong>FlowSplat</strong>, a feed-forward scene reconstruction model that learns to predict a global primitive allocation by modeling a scene-conditioned continuous distribution over 3D space. We represent this distribution using normalizing flows, trained end-to-end from rendering losses without direct 3D supervision. By sampling primitive positions from a continuous distribution, FlowSplat decouples the primitive count from the model architecture, allowing a single model to operate across a wide range of inference-time sampling budgets. FlowSplat achieves state-of-the-art reconstruction quality with fewer primitives than prior methods, and further improves with larger primitive counts at inference time, without additional training.</p>
     </div>
-  </section>
-
-  <section>
-    <div class="wrap wide">
-      <h2>Method</h2>
-      <figure><a href="assets/method_overview.png"><img src="assets/method_overview.png" alt="Overview of FlowSplat" width="2200" height="718"></a></figure>
-      <p class="caption">Given sparse posed input images, frozen VGGT and FLUX.2 VAE models extract geometry and appearance features, respectively. A normalizing flow, conditioned on the geometry features, transforms samples from a base distribution into Gaussian positions. A point Transformer then predicts the remaining Gaussian attributes using the sampled positions, their spatial configuration, geometry and appearance features, and raw image patches, producing a complete 3D Gaussian representation.</p>
-    </div>
-  </section>
-
-  <div class="dark">
-    <section id="gallery">
-      <div class="wrap wide">
-        <h2>Reconstructions at Any Budget</h2>
-        <p class="lead">By modeling primitive positions as samples from a continuous distribution, FlowSplat can reconstruct a scene with an arbitrary budget.</p>
-        <div class="stage" id="stage"><img id="stage-poster" src="assets/scenes/s1_262144.jpg" alt="A FlowSplat reconstruction of a DL3DV scene"><span class="bar" id="stage-bar"></span></div>
-        <div class="slider" id="gal-ctl">
-          <p class="readout">Number of Gaussians</p>
-          <div class="track"><input type="range" class="rng" id="gal-slider" min="0" max="4" step="1" value="2" aria-label="Number of Gaussians"><span class="hint" id="gal-hint" aria-hidden="true"><i></i><i></i></span></div>
-          <div class="stops"><button type="button">16K</button><button type="button">64K</button><button type="button">256K</button><button type="button">512K</button><button type="button">1M</button></div>
-        </div>
-        <div class="thumbs" id="thumbs"></div>
-        <p class="caption">Scenes from the DL3DV benchmark, each reconstructed from 12 input views at 512×960 and rendered along the camera trajectory of the original capture.</p>
-      </div>
-    </section>
-
-    <section id="refinement">
-      <div class="wrap wide">
-        <h2>Progressive Local Refinement</h2>
-        <p class="lead">A unique advantage of our normalizing flow formulation is its invertibility, which enables local refinement of existing reconstructions. Given a selected region, we map its primitives to the base distribution, sample additional positions around their latent coordinates, and transform them back to the scene. The attribute network then predicts the remaining Gaussian parameters, allowing us to increase primitive density in selected regions without reconstructing the entire scene.</p>
-        <div class="example">
-        <div class="refine">
-          <figure><figcaption>Selection</figcaption><div class="pane"><img loading="lazy" src="assets/refine/sel.jpg" alt="The reconstruction with the selected region marked in red"><span class="box"></span></div></figure>
-          <figure><figcaption>Original</figcaption><div class="pane"><img loading="lazy" src="assets/refine/c1.jpg" alt="Close-up of the selected region in the original reconstruction"></div></figure>
-          <figure><figcaption>Refined</figcaption><div class="pane"><img loading="lazy" class="refined" data-src="assets/refine/c" src="assets/refine/c64.jpg" alt="Close-up of the selected region after refinement"></div></figure>
-        </div>
-        <div class="slider">
-          <p class="readout"><b>64&times;</b> local density</p>
-          <input type="range" class="rng" min="0" max="5" step="1" value="5" aria-label="Refinement level, statue pedestal">
-          <div class="stops"><button type="button">2&times;</button><button type="button">4&times;</button><button type="button">8&times;</button><button type="button">16&times;</button><button type="button">32&times;</button><button type="button">64&times;</button></div>
-        </div>
-        </div>
-        <div class="example">
-        <div class="refine">
-          <figure><figcaption>Selection</figcaption><div class="pane"><img loading="lazy" src="assets/refine/b_sel.jpg" alt="A temple facade with the sign above its entrance marked in red"><span class="box" style="left: 30.01%; top: 11.15%;"></span></div></figure>
-          <figure><figcaption>Original</figcaption><div class="pane"><img loading="lazy" src="assets/refine/b_c1.jpg" alt="Close-up of the sign in the original reconstruction"></div></figure>
-          <figure><figcaption>Refined</figcaption><div class="pane"><img loading="lazy" class="refined" data-src="assets/refine/b_c" src="assets/refine/b_c64.jpg" alt="Close-up of the sign after refinement"></div></figure>
-        </div>
-        <div class="slider">
-          <p class="readout"><b>64&times;</b> local density</p>
-          <input type="range" class="rng" min="0" max="5" step="1" value="5" aria-label="Refinement level, temple sign">
-          <div class="stops"><button type="button">2&times;</button><button type="button">4&times;</button><button type="button">8&times;</button><button type="button">16&times;</button><button type="button">32&times;</button><button type="button">64&times;</button></div>
-        </div>
-        </div>
-      </div>
-    </section>
   </div>
+</section>
 
+<section id="method" class="light">
+  <div class="wrap">
+    <h2 class="section-title">Method</h2>
+    <figure class="paper-figure">
+      <a href="assets/method_overview.png"><img loading="lazy" src="assets/method_overview.png" alt="Overview of FlowSplat" width="2200" height="718"></a>
+      <figcaption>Given sparse posed input images, frozen VGGT and FLUX.2 VAE models extract geometry and appearance features, respectively. A normalizing flow, conditioned on the geometry features, transforms samples from a base distribution into Gaussian positions. A point Transformer then predicts the remaining Gaussian attributes using the sampled positions, their spatial configuration, geometry and appearance features, and raw image patches, producing a complete 3D Gaussian representation.</figcaption>
+    </figure>
+  </div>
+</section>
 
-  <section>
-    <div class="wrap">
-      <h2>BibTeX</h2>
-      <div class="bib">
-        <button type="button" id="copy" aria-label="Copy BibTeX" title="Copy">
-          <svg class="clip" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg>
-          <svg class="tick" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-        </button>
-<pre id="entry">@article{levy2026flowsplat,
+<section id="scenes" class="dark">
+ <div class="wrap">
+  <div class="lead">
+    <h2>One model,<br>any budget</h2>
+    <p>By modeling primitive positions as samples from a continuous distribution, FlowSplat decouples the number of Gaussians from the model architecture. A single model can reconstruct a scene with an arbitrary budget at inference time, without additional training.</p>
+  </div>
+  <div class="tabs" id="scene-mode" role="group" aria-label="Scene gallery">
+    <button aria-pressed="true">Camera paths</button><button aria-pressed="false">Explore in 3D</button>
+  </div>
+  <div id="live-gallery" hidden>
+    <iframe class="embed" title="Interactive 3D splat viewer" id="viewer-frame"></iframe>
+    <p class="caption">The same DL3DV scenes, reconstructed at 512&times;960 and rendered live in your browser. <span class="by-mouse">Drag to orbit, right-drag to pan, click and then scroll to zoom.</span><span class="by-touch">Drag to orbit, pinch to zoom, and drag with two fingers to pan.</span></p>
+  </div>
+  <div class="gallery" id="budget">
+    <div class="tools"><span class="scene-name"></span></div>
+    <div class="stage">
+      <img class="stage-poster" src="assets/scenes/s1_262144.jpg" alt="A FlowSplat reconstruction of a DL3DV scene">
+      <span class="bar" aria-hidden="true"></span>
+      <button class="motion" aria-label="Pause camera"><svg><use href="#pause"/></svg></button>
+    </div>
+    <div class="budget-ctl" id="gal-ctl">
+      <p class="readout">Number of Gaussians</p>
+      <div class="rail">
+        <div class="track">
+          <input id="budget-count" class="rng" aria-label="Number of Gaussians" type="range" min="0" max="4" step="1" value="2">
+          <span class="hint" id="gal-hint" aria-hidden="true"><i></i><i></i></span>
+        </div>
+        <div class="stops" id="steps">
+          <button type="button">16K</button><button type="button">64K</button><button type="button">256K</button><button type="button">512K</button><button type="button">1M</button>
+        </div>
+      </div>
+    </div>
+    <div class="thumbs" role="group" aria-label="Reconstruction scene"></div>
+    <p class="caption">Scenes from the DL3DV benchmark, each reconstructed from 12 input views at 512&times;960 and rendered along the camera trajectory of the original capture.</p>
+  </div>
+ </div>
+</section>
+<section id="refinement" class="dark">
+ <div class="wrap">
+  <div class="lead">
+    <h2>Progressive<br>local refinement</h2>
+    <p>Follow selected Gaussians backwards through the flow, sample nearby points and map them back into the scene. This concentrates new Gaussians near the selected region. Try it on the precomputed examples below.</p>
+  </div>
+  <iframe title="Select a region and refine its Gaussian density" id="refine-frame" src="refine/index.html" loading="lazy" class="embed"></iframe>
+ </div>
+</section>
+
+<section id="results" class="light">
+ <div class="wrap">
+  <div class="lead">
+    <h2>Quantitative<br>results</h2>
+    <p>FlowSplat achieves state-of-the-art reconstruction quality on DL3DV, outperforming query-based methods with 4–8× fewer Gaussians. Quality keeps improving when sampling more Gaussians at inference time, even beyond the training range.</p>
+  </div>
+  <iframe title="Interactive reconstruction metrics for DL3DV" id="results-frame" class="embed" src="results/index.html" loading="lazy"></iframe>
+  <p class="caption">Novel-view synthesis on the DL3DV-Evaluation interpolation cases of QuerySplat, averaged over the small, medium, and large splits at 256&times;448 resolution.</p>
+ </div>
+</section>
+
+<section id="citation" class="light">
+ <div class="wrap">
+  <div class="bib-head"><h2>Citation</h2><button class="copy"><svg><use href="#copy"/></svg><span>Copy BibTeX</span></button></div>
+  <pre id="entry">@article{levy2026flowsplat,
   title   = {FlowSplat: Global Gaussian Allocation for Sparse-View Reconstruction Using Normalizing Flows},
   author  = {Levy, Guy and Cohen-Bar, Dana and Verbin, Dor and Patashnik, Or and Cohen-Or, Daniel},
   journal = {arXiv preprint arXiv:2611.41893},
   year    = {2026}
 }</pre>
-      </div>
-    </div>
-  </section>
-
-  <footer><div class="wrap">We gratefully acknowledge <a href="https://johnson111788.github.io/open-safari/">Captain Safari</a> for the website template.</div></footer>
-
-  <script>
-    function stepped(root, onChange) {
-      var input = root.querySelector('.rng'), stops = root.querySelectorAll('.stops button'), n = stops.length;
-      stops.forEach(function(b, i) {
-        b.style.left = 'calc(var(--r) + (100% - 2 * var(--r)) * ' + (i / (n - 1)) + ')';
-        b.addEventListener('click', function() { input.value = i; sync(); });
-      });
-      function sync() {
-        var i = +input.value;
-        input.style.setProperty('--p', 'calc(var(--r) + (100% - 2 * var(--r)) * ' + (i / (n - 1)) + ')');
-        stops.forEach(function(b, k) { b.classList.toggle('on', k === i); });
-        onChange(i);
-      }
-      input.addEventListener('input', sync);
-      sync();
-      return input;
-    }
-
-    (function() {
-      var counts = [16384, 65536, 262144, 524288, 1048576], scenes = ['s1', 's7', 's2', 's3', 's4', 's5', 's6'];
-      var stage = document.getElementById('stage'), poster = document.getElementById('stage-poster');
-      var thumbs = document.getElementById('thumbs');
-      var file = function(sc, n, ext) { return 'assets/scenes/' + sc + '_' + n + '.' + ext; };
-      var bar = document.getElementById('stage-bar');
-      var scene = null, vids = {}, cur = null, turn = 0, live = false, level = 2, lead = 0.12, lag = 0.03, SPEED = 1, files = {};
-      function load(sc, n) {
-        var f = file(sc, n, 'mp4');
-        if (files[f]) return files[f];
-        var o = files[f] = { part: 0, scene: sc };
-        o.done = new Promise(function(resolve) {
-          var x = new XMLHttpRequest(), end = function(url) { o.part = 1; o.url = url; resolve(); progress(); };
-          o.stop = function() { delete files[f]; x.abort(); resolve(); };
-          x.open('GET', f);
-          x.responseType = 'blob';
-          x.onprogress = function(e) { if (e.lengthComputable) { o.part = e.loaded / e.total; progress(); } };
-          x.onload = function() { end(x.status === 200 ? URL.createObjectURL(x.response) : f); };
-          x.onerror = function() { end(f); };
-          x.send();
-        });
-        return o;
-      }
-      function free(sc) {
-        Object.keys(files).forEach(function(f) { var o = files[f]; if (!o.url && o.scene !== sc) o.stop(); });
-      }
-      function ready(sc, n) { var o = files[file(sc, n, 'mp4')]; return !!(o && o.url); }
-      function complete(sc) { return counts.every(function(n) { return ready(sc, n); }); }
-      function loadScene(sc) {
-        var first = counts[level];
-        return load(sc, first).done.then(function() {
-          if (!ready(sc, first)) return;
-          return Promise.all(counts.map(function(n) { return load(sc, n).done; }));
-        });
-      }
-      function progress() {
-        var sum = 0;
-        counts.forEach(function(n) { var o = files[file(scene, n, 'mp4')]; sum += o ? o.part : 0; });
-        bar.style.transform = 'scaleX(' + sum / counts.length + ')';
-      }
-      function video(n) {
-        if (vids[n]) return vids[n];
-        var v = document.createElement('video');
-        v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
-        v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-        v.defaultPlaybackRate = SPEED; v.playbackRate = SPEED;
-        v.src = ready(scene, n) ? files[file(scene, n, 'mp4')].url : file(scene, n, 'mp4');
-        stage.insertBefore(v, bar);
-        return (vids[n] = v);
-      }
-      function when(v, state, event, f) {
-        if (v.readyState >= state) f(); else v.addEventListener(event, f, { once: true });
-      }
-      function reveal(v) {
-        Object.keys(vids).forEach(function(k) { vids[k].classList.toggle('on', vids[k] === v); if (vids[k] !== v) vids[k].pause(); });
-        cur = v;
-        stage.classList.add('live');
-        stage.classList.remove('busy');
-        if (v.paused) v.play().catch(function() {});
-        resume(v, 16);
-      }
-      function resume(v, left) {
-        if (cur !== v || complete(scene)) return;
-        var b = v.buffered, full = b.length && b.end(b.length - 1) - b.start(0) > v.duration - 0.3;
-        if (v.currentSrc.indexOf('blob:') && !full && left) setTimeout(resume, 500, v, left - 1); else loadScene(scene);
-      }
-      function start() {
-        live = true;
-        stage.classList.remove('wait');
-        counts.forEach(function(n) { if (ready(scene, n)) video(n); });
-        show();
-      }
-      function show() {
-        var id = ++turn, n = counts[level];
-        if (!scene) return;
-        if (!live) { poster.src = file(scene, n, 'jpg'); load(scene, n); return; }
-        var o = files[file(scene, n, 'mp4')];
-        if (o && !o.url && !vids[n] && o.part > 0.6) {
-          stage.classList.add('busy');
-          o.done.then(function() { if (id === turn) show(); });
-          return;
-        }
-        if (!ready(scene, n) && !vids[n]) free(null);
-        var v = video(n);
-        if (v === cur) { stage.classList.remove('busy'); return; }
-        stage.classList.add('busy');
-        if (v.readyState < 2) v.play().catch(function() {});
-        if (!cur) { when(v, 2, 'loadeddata', function() { if (id === turn) reveal(v); }); return; }
-        when(v, 1, 'loadedmetadata', function() { join(v, id, 3); });
-        setTimeout(function() { if (id === turn && cur !== v && v.readyState >= 2) reveal(v); }, 2500);
-      }
-      function join(v, id, tries) {
-        if (id !== turn || cur === v) return;
-        var D = v.duration, t = (cur.currentTime + lead * SPEED) % D, t0 = performance.now(), took = 0;
-        if (v.readyState >= 2) v.pause();
-        v.currentTime = t;
-        (function wait() {
-          if (id !== turn || cur === v) return;
-          if (v.seeking || v.readyState < 2) { requestAnimationFrame(wait); return; }
-          if (!took) { v.pause(); took = (performance.now() - t0) / 1000; }
-          var d = v.currentTime - cur.currentTime;
-          if (d > D / 2) d -= D; else if (d < -D / 2) d += D;
-          lead = Math.max(0.06, Math.min(0.5, took * 1.2 + 0.03));
-          if (d < -0.1 && tries > 0 && !cur.paused) { join(v, id, tries - 1); return; }
-          if (d > lag && !cur.paused) { requestAnimationFrame(wait); return; }
-          var at = v.currentTime;
-          v.play().catch(function() {});
-          (function run() {
-            if (id !== turn) { if (cur !== v) v.pause(); return; }
-            if (v.currentTime === at && !v.paused && !cur.paused) { requestAnimationFrame(run); return; }
-            var e = v.currentTime - cur.currentTime;
-            if (Math.abs(e) < 0.3) lag = Math.max(0, Math.min(0.3, lag - e * 0.7));
-            reveal(v);
-          })();
-        })();
-      }
-      function pick(sc) {
-        scene = sc; live = false; turn++;
-        Object.keys(vids).forEach(function(k) { vids[k].pause(); vids[k].remove(); });
-        vids = {}; cur = null;
-        stage.classList.remove('live', 'busy');
-        free(sc);
-        stage.classList.add('wait');
-        poster.src = file(sc, counts[level], 'jpg');
-        thumbs.querySelectorAll('button').forEach(function(b) { b.classList.toggle('on', b.dataset.scene === sc); });
-        var go = function() { if (scene === sc && !live) start(); };
-        loadScene(sc).then(go);
-        progress();
-        setTimeout(go, 5000);
-      }
-      scenes.forEach(function(sc, i) {
-        var b = document.createElement('button');
-        b.type = 'button'; b.dataset.scene = sc; b.setAttribute('aria-label', 'Scene ' + (i + 1));
-        b.innerHTML = '<img src="' + file(sc, 1048576, 'jpg') + '" alt="" loading="lazy">';
-        b.addEventListener('click', function() { pick(sc); });
-        thumbs.appendChild(b);
-      });
-      var ctl = document.getElementById('gal-ctl'), hint = document.getElementById('gal-hint');
-      stepped(ctl, function(i) { level = i; show(); });
-      var seen = new IntersectionObserver(function(es) {
-        if (!es.some(function(e) { return e.isIntersecting; })) return;
-        seen.disconnect();
-        hint.classList.add('on');
-      }, { threshold: 1 });
-      seen.observe(ctl);
-      ['pointerdown', 'keydown'].forEach(function(e) {
-        ctl.addEventListener(e, function() { seen.disconnect(); hint.classList.remove('on'); });
-      });
-      pick(scenes[0]);
-      var near = new IntersectionObserver(function(es) {
-        if (!es.some(function(e) { return e.isIntersecting; })) return;
-        near.disconnect();
-        if (innerWidth <= 760 || (navigator.connection && navigator.connection.saveData)) return;
-        (function next(i) {
-          if (i === scenes.length) return;
-          if (!complete(scene) || stage.classList.contains('busy')) { setTimeout(next, 1000, i); return; }
-          loadScene(scenes[i]).then(function() { setTimeout(next, 100, complete(scenes[i]) ? i + 1 : i); });
-        })(0);
-      });
-      near.observe(stage);
-    })();
-
-    (function() {
-      var levels = [2, 4, 8, 16, 32, 64];
-      document.querySelectorAll('.example').forEach(function(ex) {
-        var im = ex.querySelector('.refined'), out = ex.querySelector('.readout b');
-        var near = new IntersectionObserver(function(es) {
-          if (!es.some(function(e) { return e.isIntersecting; })) return;
-          near.disconnect();
-          levels.forEach(function(l) { new Image().src = im.dataset.src + l + '.jpg'; });
-        }, { rootMargin: '400px' });
-        near.observe(ex);
-        stepped(ex.querySelector('.slider'), function(i) {
-          im.src = im.dataset.src + levels[i] + '.jpg';
-          out.textContent = levels[i] + '\u00d7';
-        });
-      });
-    })();
-
-    (function() {
-      var btn = document.getElementById('copy'), pre = document.getElementById('entry'), timer;
-      function done() {
-        btn.classList.add('done');
-        btn.setAttribute('aria-label', 'Copied');
-        clearTimeout(timer);
-        timer = setTimeout(function() { btn.classList.remove('done'); btn.setAttribute('aria-label', 'Copy BibTeX'); }, 1600);
-      }
-      function fallback() {
-        var sel = getSelection(), r = document.createRange();
-        r.selectNodeContents(pre);
-        sel.removeAllRanges();
-        sel.addRange(r);
-        if (document.execCommand('copy')) { sel.removeAllRanges(); done(); }
-      }
-      btn.addEventListener('click', function() {
-        if (navigator.clipboard) navigator.clipboard.writeText(pre.textContent).then(done, fallback);
-        else fallback();
-      });
-    })();
-</script>
+  <footer><span>Adapted from <a href="https://johnson111788.github.io/open-safari/">Captain Safari</a></span><a href="#intro">Back to top <svg><use href="#down"/></svg></a></footer>
+ </div>
+</section>
+</main>
+<dialog id="film" aria-label="FlowSplat video">
+  <button class="dismiss" aria-label="Close video"><svg><use href="#close"/></svg></button>
+  <video src="assets/film.mp4" playsinline controls preload="none" aria-label="FlowSplat video with on-screen explanations"></video>
+</dialog>
 </body>
 </html>

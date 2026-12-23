@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>FlowSplat — Interactive Scene</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #08090b;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: pan-y;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #gl { z-index: 1; }
+    #ui { z-index: 2; }
+
+    /* Private local-only review compare UI (hidden unless data/review/index.json exists) */
+    [hidden] { display: none !important; }
+    #review-wipe {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      --split: 50%;
+    }
+    .rv-line {
+      position: absolute;
+      top: 76px;
+      bottom: 0;
+      left: var(--split);
+      width: 1.5px;
+      transform: translateX(-0.75px);
+      background: rgba(236, 245, 252, 0.78);
+      box-shadow: 0 0 0 1px rgba(8, 12, 18, 0.45), 0 0 10px rgba(8, 12, 18, 0.55);
+    }
+    .rv-handle {
+      position: absolute;
+      top: 50%;
+      left: var(--split);
+      width: 36px;
+      height: 36px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      border: 1.5px solid rgba(242, 246, 250, 0.9);
+      background: rgba(10, 15, 22, 0.84);
+      color: #f2f6fa;
+      display: grid;
+      place-items: center;
+      pointer-events: auto;
+      cursor: ew-resize;
+      touch-action: none;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      font: 600 14px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+    .rv-handle:hover, .rv-handle.drag {
+      background: rgba(22, 36, 48, 0.96);
+      border-color: #63bee8;
+    }
+    .rv-tag {
+      position: absolute;
+      top: 88px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(8, 13, 19, 0.78);
+      border: 1px solid rgba(145, 211, 242, 0.34);
+      color: #e6f3fc;
+      font: 500 12px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif;
+      white-space: nowrap;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+    .rv-tag-l { right: calc(100% - var(--split) + 12px); }
+    .rv-tag-r { left: calc(var(--split) + 12px); }
+
+    #review-ui {
+      position: fixed;
+      top: 86px;
+      right: 18px;
+      z-index: 10;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(10, 14, 20, 0.82);
+      border: 1px solid rgba(145, 211, 242, 0.32);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #eaf2f8;
+      font: 500 12px/1.25 "Helvetica Neue", Helvetica, Arial, sans-serif;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+      max-width: 310px;
+    }
+    .rv-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .rv-badge {
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(238, 200, 96, 0.18);
+      border: 1px solid rgba(238, 200, 96, 0.5);
+      color: #f3d786;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .rv-seg {
+      display: inline-flex;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.07);
+      padding: 2px;
+      gap: 2px;
+    }
+    .rv-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(230, 240, 248, 0.78);
+      font: 500 11.5px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif;
+      padding: 4px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .rv-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .rv-btn.on {
+      background: rgba(99, 190, 232, 0.24);
+      border-color: rgba(99, 190, 232, 0.55);
+      color: #e8f7ff;
+    }
+    .rv-pill {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.05);
+      color: rgba(234, 242, 248, 0.82);
+      font: 500 11.5px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .rv-pill:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .rv-pill.on {
+      background: rgba(99, 190, 232, 0.26);
+      border-color: rgba(99, 190, 232, 0.75);
+      color: #fff;
+    }
+    .rv-pill kbd {
+      font: 600 10px/1 "Helvetica Neue", Helvetica, Arial, sans-serif;
+      opacity: 0.65;
+      margin-right: 4px;
+    }
+    .rv-sel {
+      background: rgba(16, 24, 34, 0.9);
+      color: #eaf2f8;
+      border: 1px solid rgba(145, 211, 242, 0.34);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font: 500 11.5px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif;
+    }
+    .rv-meta {
+      font-size: 11px;
+      color: rgba(210, 224, 236, 0.66);
+      font-variant-numeric: tabular-nums;
+      margin-left: auto;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="ui" aria-label="FlowSplat interactive 3D reconstruction scene"></canvas>
+  <div id="review-wipe" hidden>
+    <div class="rv-line"></div>
+    <div class="rv-tag rv-tag-l" id="rv-tag-l"></div>
+    <div class="rv-tag rv-tag-r" id="rv-tag-r"></div>
+    <button type="button" class="rv-handle" id="rv-handle" aria-label="Drag to compare reconstructions">↔</button>
+  </div>
+  <aside id="review-ui" aria-label="Private reconstruction review controls" hidden>
+    <div class="rv-row">
+      <span class="rv-badge">Review</span>
+      <div class="rv-seg" role="group" aria-label="Compare mode">
+        <button type="button" class="rv-btn" id="rv-mode-wipe">Wipe</button>
+        <button type="button" class="rv-btn" id="rv-mode-single">Toggle</button>
+      </div>
+      <span class="rv-meta" id="rv-status"></span>
+    </div>
+    <div class="rv-row" id="rv-controls"></div>
+  </aside>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

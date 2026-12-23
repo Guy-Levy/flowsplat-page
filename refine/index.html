@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlowSplat — Progressive Local Refinement</title>
+  <link rel="icon" href="../assets/mark.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="refine-root" id="app" aria-label="Interactive progressive local refinement">
+    <div id="live-announce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="topbar">
+      <div class="scene-tabs" role="tablist" aria-label="Precomputed refinement examples">
+        <button type="button" class="scene-tab" role="tab" data-scene="gw" aria-selected="true" aria-label="Washington Pedestal" title="Washington Pedestal">
+          <img src="assets/thumb_gw.jpg" alt="" width="208" height="240">
+        </button>
+        <button type="button" class="scene-tab" role="tab" data-scene="temple" aria-selected="false" aria-label="Temple Sign" title="Temple Sign">
+          <img src="assets/thumb_temple.jpg" alt="" width="228" height="240">
+        </button>
+        <button type="button" class="scene-tab" role="tab" data-scene="stout" aria-selected="false" aria-label="Stout's Shoes" title="Stout's Shoes">
+          <img src="assets/thumb_stout.jpg" alt="" width="240" height="128">
+        </button>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="btn btn-ghost" id="btn-reset" disabled>Reset</button>
+      </div>
+    </div>
+
+    <div class="stage-grid">
+      <!-- Left Pane: scene overview with its selectable regions -->
+      <section class="pane" aria-label="Scene region selection">
+        <div class="pane-head">
+          <span class="pane-title">Scene</span>
+          <span class="pane-status" id="scene-status">&nbsp;</span>
+        </div>
+
+        <div class="scene-body">
+          <div class="scene-frame" id="scene-frame">
+            <img id="scene-img" src="assets/gw_scene.webp" alt="Washington Pedestal, base reconstruction">
+            <div class="scene-overlays" id="scene-overlays" aria-hidden="true"></div>
+            <svg class="region-outlines" id="region-outlines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <div class="region-buttons" id="region-buttons" role="group" aria-label="Regions to refine"></div>
+          </div>
+        </div>
+
+        <div class="scene-foot">
+          <span class="scene-hint" id="scene-hint-text">Select a region</span>
+          <button type="button" class="btn btn-primary" id="btn-refine" disabled>Refine</button>
+        </div>
+      </section>
+
+      <!-- Right Pane: 3D Flow Sampling Visualization -> Before / After Comparison -->
+      <section class="pane" aria-label="Flow sampling visualization and refined comparison">
+        <div class="pane-head">
+          <span class="pane-title" id="viz-title">Refinement</span>
+        </div>
+
+        <div class="viz-stage">
+          <!-- WebGL2 3D Points Layer -->
+          <div class="flow-layer" id="flow-layer">
+            <canvas id="flow-canvas" aria-label="3D visualization of Gaussians inverting to latent space, sampling nearby points, and flowing forward"></canvas>
+            <div class="flow-caption-bar">
+              <div class="flow-caption" id="flow-caption">
+                <span class="caption-slot is-active">Select a region to refine · drag to orbit</span>
+                <span class="caption-slot" aria-hidden="true"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Before / After Comparison Layer -->
+          <div class="compare-layer" id="compare-layer">
+            <div class="pair-grid" id="pair-grid">
+              <figure class="cmp-card">
+                <div class="cmp-frame" id="card-before-frame">
+                  <img class="cmp-img" id="before-img" src="assets/gw_pedestal_1.webp" alt="Close-up of the selected region before refinement (1×)">
+                </div>
+                <figcaption class="cmp-cap">Before <span>1× original</span></figcaption>
+              </figure>
+
+              <figure class="cmp-card">
+                <div class="cmp-frame is-after" id="card-after-frame">
+                  <img class="cmp-img" id="after-img" src="assets/gw_pedestal_32.webp" alt="Close-up of the selected region after refinement">
+                </div>
+                <figcaption class="cmp-cap">After <span id="after-cap-level">32× density</span></figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+
+        <div class="steps-bar" aria-label="Flow refinement stages">
+          <div class="step-item" data-step="select">
+            <span class="step-label">1. Select</span>
+            <div class="step-track"><div class="step-fill"></div></div>
+          </div>
+          <div class="step-item" data-step="invert">
+            <span class="step-label">2. Invert</span>
+            <div class="step-track"><div class="step-fill"></div></div>
+          </div>
+          <div class="step-item" data-step="sample">
+            <span class="step-label">3. Sample 32×</span>
+            <div class="step-track"><div class="step-fill"></div></div>
+          </div>
+          <div class="step-item" data-step="forward">
+            <span class="step-label">4. Map back</span>
+            <div class="step-track"><div class="step-fill"></div></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="dock is-locked" id="level-dock">
+      <div class="dock-post" id="dock-post">
+        <div class="slider-top">
+          <div class="slider-readout" id="level-readout"><b>32&times;</b> local density</div>
+          <div class="slider-counts" id="level-counts">&nbsp;</div>
+        </div>
+        <div class="slider-wrap">
+          <div class="track">
+            <input type="range" class="rng" id="level-slider" min="0" max="6" step="1" value="5" aria-label="Refinement level" disabled>
+            <span class="hint" id="level-hint" aria-hidden="true"><i></i><i></i></span>
+          </div>
+          <div class="stops" id="level-stops"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footnote">
+      <span id="footnote-text">&nbsp;</span>
+      <span class="footnote-legend" aria-hidden="true">
+        <span class="legend-item"><span class="dot-swatch red"></span>Selected</span>
+        <span class="legend-item"><span class="dot-swatch green"></span>Sampled (32×)</span>
+      </span>
+    </div>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

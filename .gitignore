@@ -1,1 +1,7 @@
 .DS_Store
+
+# Local screenshots and private evaluation inputs
+.qa/
+
+# Private reconstructions packed for side-by-side review in the intro
+intro/data/review/
